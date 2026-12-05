@@ -35,8 +35,9 @@ analyses stay in `D:\NexGen\.claude\plans\`.
    and maybe a Windows app, keeping remote control from the phone). Plan
    below; phases 1 (installable phone app) and 2 (desktop as a Windows app)
    and the NexGen side of 3 (Cloudflare link, owner's choice 2026-11-23)
-   built for #29; owner, 2026-11-22: build every phase, then one station
-   test-and-install pass.
+   built for #29, installed by 2026-11-28; owner, 2026-11-22: build every
+   phase, then one station test-and-install pass. Next, #30: the desktop
+   window waits with "Starting NexGen…" (owner, 2026-11-28).
 
 Done: shift date on the open-shift form and B2 (money-only invoice notes)
 both went to the station with #18.
@@ -455,6 +456,27 @@ Phones stay online-only; nothing financial is kept on a phone.
   1-month session, then the tunnel) and waits for the company domain. After
   the switch, remove the old ngrok address from `NexGen-Migration-Guide.md`.
   Rejected: ngrok Hobbyist ($8-10 a month), Tailscale (owner only).
+- **Waiting screen, for #30 (owner, 2026-11-28):** the window Chrome opens at
+  sign-in came up before NexGen (start-up task delay 45 s,
+  `scripts/Install-NexGenStartupTask.ps1:3`) and, since `vite preview` starts
+  with the backend, showed Chrome's "can't be reached" page; the desktop had
+  no waiting state. Now the desktop build gets the phone's service worker
+  (shared in `shared/pwa`, marker `nexgen-app` = desktop), and
+  `desktop/src/renderer/components/StationGate.tsx` checks `/api/health`
+  every 2 s, shows "Starting NexGen…", then the app; after 2 minutes "NexGen
+  didn't start" with Start NexGen. Checked in headless Chrome: backend down,
+  nothing running at all, start-up, the 2-minute message. Starting NexGen
+  from the window (owner, 2026-12-05): `scripts/Install-NexGenStartLink.ps1`
+  registers `nexgen-start:` for the Windows user (HKCU, no admin) to run
+  `Start-NexGenStationStack.ps1`; the link's text is never passed on, so a
+  page can only ask for a start. The gate opens it once after 10 s without
+  an answer and again on Start NexGen; Chrome asks once ("Always allow" for
+  localhost). The start script skips a start within 2 minutes of the last
+  (mark `logs\last-start.txt`, cleared by `dev:stop`), so the window and the
+  sign-in task can't start two stacks. Checked in headless Chrome (asked once
+  at 10 s, again on the button, page stays); the Windows side is checked at
+  the station. Won't restart NexGen after a crash during the day: that is
+  the Windows-service step below.
 - **Later:** with G1 named logins, the backend as a Windows service and desktop
   screens on other PCs; only for other stations, a Play Store listing as a
   Trusted Web Activity and a signed Windows installer.
@@ -478,7 +500,11 @@ one-time PIN (https://developers.cloudflare.com/cloudflare-one/integrations/iden
 cookies and `use-credentials`
 (https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/cors/index.md);
 an installed web app stuck after its Access sign-in expired
-(https://gramps.discourse.group/t/cannot-access-gramps-web-once-cloudflare-access-session-expires/9386).
+(https://gramps.discourse.group/t/cannot-access-gramps-web-once-cloudflare-access-session-expires/9386);
+registering a URI scheme
+(https://learn.microsoft.com/en-us/previous-versions/windows/internet-explorer/ie-developer/platform-apis/aa767914(v=vs.85))
+and the browser's app-link prompt with "Always allow" for secure origins
+including localhost (https://textslashplain.com/2020/02/20/bypassing-appprotocol-prompts/).
 
 ## Later, in order
 

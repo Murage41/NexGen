@@ -4,12 +4,13 @@ Read at the start of every session; update when code, the station or the plan
 changes. What is left to build: `ROADMAP.md`. How to build:
 `ENGINEERING-STANDARDS.md`. How each area works: the manuals below.
 
-Last updated: 2026-11-23.
+Last updated: 2026-12-05.
 
 ## Station PC
 
-- **Runs update #28** (`69b0532`, installed 2026-11-21 per the owner's
-  report, backup taken; see below), on top of #27 `9453542`, #26 `1a428d9`, #25 `16b9642`, #24 `dab2acb`, #23 `123eb2a`, #22 `cdca8fa` and #21 `c97a87f` (one page per employee: owed, earned, pay due; tabs Pay,
+- **Runs update #29** (`332f0d9`, installed by 2026-11-28 per the owner's
+  report; merged into `main` as `2c027da`; see below), on top of #28
+  `69b0532` (backup taken), #27 `9453542`, #26 `1a428d9`, #25 `16b9642`, #24 `dab2acb`, #23 `123eb2a`, #22 `cdca8fa` and #21 `c97a87f` (one page per employee: owed, earned, pay due; tabs Pay,
   Shortages, Pay plan & details). Before it #20 `90e3022` (phone shift page
   in tabs, cash count first in Money) and #19 `c35dc4e` (desktop shift page
   in tabs, one-press close, "Record my shift"). Latest migration
@@ -104,8 +105,19 @@ Last updated: 2026-11-23.
   (`backend\.env` and the matching `desktop\.env`; everyone signed in again).
   NexGen's logs don't record who made each change, so earlier misuse can't be
   ruled out; the owner was asked to look over Corrections and recent shifts.
-- **Pending station update #29** (`ROADMAP.md` item 7, phases 1-3; next update
-  number #29): the phone app installs from its link (own icon, full screen),
+- **Pending station update #30** (`ROADMAP.md` item 7; committed 2026-12-05
+  on a branch, merged into `main` after the station confirms; next update
+  number #30): the desktop window keeps its screens on the PC
+  (the phone's worker, now shared as `shared/pwa/sw.js`) and shows
+  "Starting NexGen…" until the backend answers, then Today; after 2 minutes
+  "NexGen didn't start" with Start NexGen. After 10 seconds without an
+  answer the window starts NexGen itself through the `nexgen-start:` link
+  (owner's choice, 2026-12-05; one-time `npm run startlink:install`; Chrome
+  asks once), and the start script skips a second start within 2 minutes
+  (`dev:stop` clears it). Chrome install steps in `STATION-PC.md`. No backend
+  change, no migration, no new packages; desktop and phone rebuild.
+- **Update #29 installed by 2026-11-28** (owner's report: desktop and phone
+  apps installed; `ROADMAP.md` item 7, phases 1-3): the phone app installs from its link (own icon, full screen),
   keeps only its own files on the phone (never figures), opens with "Can't
   reach the station" when the station is out of reach, and offers **Install
   NexGen** under More. Also phase 2: the desktop screens are built
@@ -117,9 +129,9 @@ Last updated: 2026-11-23.
   phone; the switch itself waits for the company domain. No backend
   change, no migration, no new packages; phone and desktop builds. Owner,
   2026-11-22: build every phase first, then one station pass to test and
-  install. Committed 2026-11-23 on branch `claude/project-thread-kp6nr7`
-  (a pull request into `main`); the station pins to that commit, then
-  fast-forwards onto `main` once it is merged.
+  install. Committed 2026-11-23 as `332f0d9` on a branch; merged into `main`
+  (`2c027da`) after the owner confirmed the install, so the station
+  fast-forwards onto `main` from #30.
 - **Also in #25:** one dated shortages list (latest first, red
   adds, green takes off, owed after each line; server `ledger` on the
   statement, no database change), **My Pay renamed My Account** with tabs Pay

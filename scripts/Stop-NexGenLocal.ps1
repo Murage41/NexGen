@@ -2,6 +2,10 @@ $ErrorActionPreference = "Stop"
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 
+# Let the next start run straight away (Start-NexGenStationStack.ps1 skips a
+# second start within 2 minutes of the last one).
+Remove-Item -Path (Join-Path $Root "logs\last-start.txt") -Force -ErrorAction SilentlyContinue
+
 $processes = Get-CimInstance Win32_Process |
   Where-Object {
     ($_.Name -eq "node.exe" -and $_.CommandLine -like "*$Root*") -or

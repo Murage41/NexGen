@@ -1,12 +1,15 @@
-// NexGen phone app service worker (built into mobile/dist/sw.js by vite.config.ts).
+// NexGen installed-app service worker, built into mobile/dist/sw.js (phone app,
+// scope /mobile/) and desktop/dist/sw.js (station PC window, scope /) by
+// shared/pwa/serviceWorkerPlugin.ts.
 //
-// It keeps only the app's own files (screens, styles, icons) on the phone, so the
-// installed app opens quickly and still opens when the station can't be reached.
-// Figures are never kept here: requests outside /mobile/ (all of /api) go straight
-// to the station, so every money figure on screen is live.
+// It keeps only the app's own files (screens, styles, icons) on the device, so the
+// installed app opens quickly and still opens when the station can't be reached
+// (on the station PC: before NexGen has started). Figures are never kept here:
+// requests outside the app's scope or origin (all of /api) go straight to the
+// station, so every money figure on screen is live.
 //
 // The app page is fetched fresh from the station on every open, so a station update
-// reaches the phone the next time NexGen is opened. Old builds' files are dropped
+// reaches the device the next time NexGen is opened. Old builds' files are dropped
 // when this worker is replaced.
 
 const BUILD = '__BUILD__';
