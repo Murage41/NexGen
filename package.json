@@ -24,6 +24,8 @@
     "dev:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Stop-NexGenLocal.ps1",
     "startup:install": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Install-NexGenStartupTask.ps1 -WithTunnel",
     "startup:uninstall": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Uninstall-NexGenStartupTask.ps1",
+    "startlink:install": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Install-NexGenStartLink.ps1 -WithTunnel",
+    "startlink:uninstall": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Uninstall-NexGenStartLink.ps1",
     "machine:spec": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Get-NexGenMachineSpec.ps1",
     "build:mobile": "cd mobile && npm run build",
     "build:desktop": "cd desktop && npm run build:web"
