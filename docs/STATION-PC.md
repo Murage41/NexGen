@@ -7,11 +7,17 @@ station profile.
 
 - The station PC (Windows, `E:\NexGen`) holds the only live database,
   `backend\data\nexgen.db`, on its local disk.
-- `npm run station:bg` starts the backend, the desktop screens (built files
-  at `http://localhost:5173`, reachable from this PC only) and the ngrok link
-  for phones. Once Cloudflare is set up (below), Windows runs the link itself
-  and NexGen stops starting ngrok. The phone app is served by the backend at `/mobile`.
+- `npm run station:bg` starts NexGen as one program: it answers phones and
+  serves the desktop screens at `http://localhost:5173` (reachable from this
+  PC only); the phone app is at `/mobile`. It also starts the ngrok link for
+  phones (log `logs\nexgen-ngrok.log`); once Cloudflare is set up (below),
+  Windows runs the link itself and NexGen stops starting ngrok.
   `npm run dev:status` shows what is running; `npm run dev:stop` stops it.
+- After an update the program is built again (`npm run build:backend`); if
+  that was missed, the start does it (about a minute). If the one program
+  ever misbehaves, `npm run dev:stop` then `npm run station:classic:bg`
+  starts NexGen the old way (several programs, about 400 MB more memory)
+  until it is fixed.
 - A Windows task (`npm run startup:install`) starts it when the Windows user
   signs in.
 - `backend\.env` holds the station's own secret keys (`SESSION_SECRET`,
@@ -142,7 +148,21 @@ number, M-Pesa and bank payment details, and a note printed on every
 document. A document keeps the profile as it was when issued.
 
 The NexGen logo is built in; **Upload a logo** (PNG or JPEG, under 2 MB)
-replaces it, and **Use the NexGen logo** switches back.
+replaces it, and **Use the NexGen logo** switches back. Chrome keeps the logo
+and only checks whether it changed, so after a new upload the old logo may
+show once more; it changes on the next page.
+
+## Saving on a slow PC
+
+- Each press of Save, Add or Enter records once. If the PC is slow, a dark
+  **Saving…** sign shows (top right on the desktop, near the bottom on the
+  phone); pressing again while it shows does
+  nothing. If the connection drops after a save and the screen sends it
+  again, NexGen gives back the first answer instead of a second record.
+- To enter the same amount twice on purpose (two identical expenses), wait
+  for the first to finish, then enter the second.
+- Pages keep their figures while they refresh after a save; **Loading…**
+  shows only when you open a page or choose another month, tank or customer.
 
 ## Open-shift warning
 

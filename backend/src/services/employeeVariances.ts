@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { checkedPaymentCode } from './paymentReference';
 import { getKenyaDate } from '../utils/timezone';
 import { positiveMoney, settlementError } from './employeeDebt';
+import { hasTable } from '../utils/schemaCache';
 
 // Attendant shortages (owner decision 2026-09-24): an employee owes the
 // shortages of the shifts they ran and pays them. That is all.
@@ -434,7 +435,7 @@ export async function loadVarianceEntries(conn: Conn, filter: { employeeId?: num
 }
 
 export async function varianceStartDate(conn: Conn): Promise<string | null> {
-  if (!(await conn.schema.hasTable('operational_settings'))) return null;
+  if (!(await hasTable(conn, 'operational_settings'))) return null;
   const row = await conn('operational_settings').where({ key: 'variance_ledger_started_on' }).first('value');
   return row?.value || null;
 }

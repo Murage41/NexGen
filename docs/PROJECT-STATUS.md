@@ -4,7 +4,7 @@ Read at the start of every session; update when code, the station or the plan
 changes. What is left to build: `ROADMAP.md`. How to build:
 `ENGINEERING-STANDARDS.md`. How each area works: the manuals below.
 
-Last updated: 2026-12-05.
+Last updated: 2026-12-07.
 
 ## Station PC
 
@@ -105,6 +105,38 @@ Last updated: 2026-12-05.
   (`backend\.env` and the matching `desktop\.env`; everyone signed in again).
   NexGen's logs don't record who made each change, so earlier misuse can't be
   ruled out; the owner was asked to look over Corrections and recent shifts.
+- **Pending station update #31** (`ROADMAP.md` item 8; committed 2026-12-07
+  on a branch on top of #30, merged into `main` after the station confirms;
+  next update number #32): NexGen on a
+  slow PC. One save protection for every form: the screens send each new
+  record once (a second press, double-click or double Enter while the first
+  is on its way is ignored, and a dark **Saving…** sign shows after 0.3 s),
+  and the server records each keyed add once and gives the same answer to a
+  repeat (`idempotentAdds`; before, expenses, cash customer and supplier
+  payments, deliveries without an invoice number, dips, suppliers and
+  employees could be saved twice). Pages that reload for a month, tank,
+  customer or shift ignore late answers for an earlier choice and keep their
+  figures while refreshing after a save. The logo has a fixed box on the
+  desktop menu and phone sign-in, and Chrome keeps it (it asks only whether it
+  changed). Lighter answers: compression (new package `compression`, so the
+  station needs `npm install`), My Account/Pay statement 14 database
+  questions instead of one batch per shift (581 on a 567-shift test station),
+  customer balance checks grouped, table checks remembered, the monthly
+  report's readings read in one go. **One program** (owner's choice,
+  2026-12-07): the station starts the built backend (`backend/dist`, `npm run
+  build:backend`) as one node program that also serves the desktop screens on
+  `localhost:5173` (this PC only), instead of concurrently, `tsx watch`,
+  `vite preview` and their npm wrappers (on the test station 14 programs and
+  607 MB became 1 program and 113 MB; ngrok runs beside it, log
+  `logs\nexgen-ngrok.log`). Migrations stay TypeScript and are read through
+  `tsx` (now a runtime package) only when one is pending. The start script
+  builds the backend itself if the build is missing or older than the code,
+  and falls back to the old way if that fails; `npm run station:classic:bg`
+  is the way back. Start scripts not yet run on Windows: the station pass
+  checks them. No migration; desktop and phone rebuild. Suites
+  `test:double-submit`, `test:light-answers`; 53 suites. Not done yet: the
+  integrity check's per-customer loops, paging of long lists, log rotation
+  and indexes (item 8, phase 3).
 - **Pending station update #30** (`ROADMAP.md` item 7; committed 2026-12-05
   on a branch, merged into `main` after the station confirms; next update
   number #30): the desktop window keeps its screens on the PC

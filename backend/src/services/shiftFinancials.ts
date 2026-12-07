@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { computeShiftAccountability, roundMoney, shiftReconciliationBasis, sumMoney } from './shiftAccountability';
 import { effectiveOpeningFromLines, snapshotFigures } from './shiftSnapshot';
+import { hasTable } from '../utils/schemaCache';
 
 type Conn = Knex | Knex.Transaction;
 
@@ -103,8 +104,8 @@ export async function readShiftFinancials(
     'credit_payments', 'invoice_consumption', 'shift_expenses',
     'payroll_payments', 'wage_deductions', 'pump_readings', 'correction_lines', 'shift_funds_movements',
   ];
-  const availability = new Map(await Promise.all(tables.map(async table => [table, await conn.schema.hasTable(table)] as const)));
-  const hasEmployees = await conn.schema.hasTable('employees');
+  const availability = new Map(await Promise.all(tables.map(async table => [table, await hasTable(conn, table)] as const)));
+  const hasEmployees = await hasTable(conn, 'employees');
 
   for (let start = 0; start < ids.length; start += 500) {
     const batch = ids.slice(start, start + 500);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLatestRequest } from './latestRequest';
 import { Link } from 'react-router-dom';
 import type { ApprovalApi } from './ApproverConfirm';
 import { ReasonDialog } from './ReasonDialog';
@@ -294,13 +295,17 @@ export function EmployeeVariancesPage({
 }) {
   const [statement, setStatement] = useState<any>(null);
   const [error, setError] = useState('');
+  // Only the employee opened last may fill the page (./latestRequest).
+  const latest = useLatestRequest();
   const refresh = useCallback(async () => {
+    const current = latest();
     try {
       const r = await load(employeeId);
+      if (!current()) return;
       setStatement(r.data.data);
       setError('');
     } catch (e: any) {
-      setError(errorText(e, 'Unable to load shortages.'));
+      if (current()) setError(errorText(e, 'Unable to load shortages.'));
     }
   }, [employeeId, load]);
   useEffect(() => {

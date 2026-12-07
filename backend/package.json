@@ -15,6 +15,8 @@
     "stress:employee-payroll": "tsx scripts/stress_employee_payroll.ts",
     "stress:shift-history": "tsx scripts/stress_shift_history.ts",
     "test:compensation-plans": "tsx scripts/test_compensation_plans.ts",
+    "test:double-submit": "tsx scripts/test_double_submit.ts",
+    "test:light-answers": "tsx scripts/test_light_answers.ts",
     "test:employee-earnings": "tsx scripts/test_employee_earnings.ts",
     "test:employee-wage-safety": "tsx scripts/test_employee_wage_safety.ts",
     "test:payroll-ledger": "tsx scripts/test_payroll_ledger.ts",
@@ -75,6 +77,7 @@
     "test:station-documents": "tsx scripts/test_station_documents.ts"
   },
   "dependencies": {
+    "compression": "^1.8.2",
     "cors": "^2.8.5",
     "decimal.js-light": "^2.5.1",
     "dotenv": "^16.6.1",
@@ -83,13 +86,14 @@
     "pdfmake": "^0.2.23",
     "shared": "*",
     "sqlite3": "^6.0.1",
+    "tsx": "^4.23.1",
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.0",
     "@types/pdfmake": "^0.2.13",
-    "tsx": "^4.23.1",
     "typescript": "^5.7.2"
   }
 }

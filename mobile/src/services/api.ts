@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { notify, doneMessageFor, errorText } from '../../../shared/ui/Notify';
+import { installRequestGuard } from '../../../shared/ui/requestGuard';
 
 // When running under Vite dev server (5173/5174), call the local backend on :3001.
 // Otherwise (served from backend directly, or via ngrok) use same origin.
@@ -15,6 +16,9 @@ const api = axios.create({
     'ngrok-skip-browser-warning': 'true',
   },
 });
+
+// One press = one record, on every form (shared/ui/requestGuard.ts).
+installRequestGuard(api, axios.getAdapter(api.defaults.adapter));
 
 export function createOperationKey(prefix: string) {
   const random = globalThis.crypto?.randomUUID?.()

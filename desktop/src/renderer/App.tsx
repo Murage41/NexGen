@@ -86,8 +86,9 @@ export default function App() {
               <p className="text-xs text-gray-400 mt-0.5">Petrol Station Manager</p>
             </>
           ) : (
-            <div className="rounded-md bg-white px-2 py-1.5">
-              <img src={stationLogoUrl()} alt="NexGen" className="w-full" onError={() => setLogoFailed(true)} />
+            // A fixed box, so the menu never jumps when the logo arrives on a slow PC.
+            <div className="flex h-[69px] items-center justify-center rounded-md bg-white px-2 py-1.5">
+              <img src={stationLogoUrl()} alt="NexGen" className="h-full w-full object-contain" onError={() => setLogoFailed(true)} />
             </div>
           )}
         </div>

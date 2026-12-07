@@ -11,6 +11,7 @@ import { totalOwedByAttendants } from '../services/employeeVariances';
 import { decorateShiftStaleness, listStaleOpenShifts } from '../services/shiftOperations';
 import { lowStockTanks, tanksWithStockNow } from '../services/tankStock';
 import { getInvoiceCustomerMonitor } from '../services/invoiceCustomerMonitor';
+import { hasTable } from '../utils/schemaCache';
 
 const router = Router();
 
@@ -199,7 +200,7 @@ router.get('/', async (req: any, res) => {
 
     // ── Supplier payables (AP) ──
     let totalSupplierPayables = 0;
-    const hasSupplierInvoices = await db.schema.hasTable('supplier_invoices');
+    const hasSupplierInvoices = await hasTable(db, 'supplier_invoices');
     if (hasSupplierInvoices) {
       const apResult = await db('supplier_invoices')
         .whereNull('deleted_at')

@@ -11,6 +11,7 @@ import {
   exportMonthlyReport, exportStockReconciliation, getShifts,
 } from '../services/api';
 import { getKenyaDate, getKenyaMonth } from '../utils/timezone';
+import { useLatestRequest } from '../../../shared/ui/latestRequest';
 import { useAuth } from '../context/AuthContext';
 
 type Tab = 'daily' | 'monthly' | 'stock' | 'debtors' | 'cashflow';
@@ -35,6 +36,7 @@ export default function Reports() {
   const [stockByShift, setStockByShift] = useState<any>(null);
   const [expandedMobileTank, setExpandedMobileTank] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const latest = useLatestRequest();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
 
@@ -50,6 +52,8 @@ export default function Reports() {
   useEffect(() => { if (date) loadReport(); }, [tab, date, month]);
 
   async function loadReport() {
+    // Only the latest tab, date or month chosen may fill the screen (shared/ui/latestRequest).
+    const current = latest();
     setLoading(true);
     setReport(null);
     try {
@@ -63,15 +67,15 @@ export default function Reports() {
             getStockReconciliationByShift(date),
           ]);
           res = stockRes;
-          setStockByShift(shiftRes?.data?.data || null);
+          if (current()) setStockByShift(shiftRes?.data?.data || null);
           break;
         }
         case 'debtors': res = await getDebtorAging(); break;
         case 'cashflow': res = await getCashFlow({ from: month + '-01', to: month === getKenyaMonth() ? getKenyaDate() : `${month}-${new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()}` }); break;
       }
-      setReport(res?.data?.data || res?.data);
+      if (current()) setReport(res?.data?.data || res?.data);
     } catch (err) { console.error(err); }
-    finally { setLoading(false); }
+    finally { if (current()) setLoading(false); }
   }
 
   async function handleExport() {

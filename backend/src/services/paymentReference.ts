@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { hasTable } from '../utils/schemaCache';
 
 // Transaction codes on payments (update #28). A payment by M-Pesa, bank or
 // cheque carries the code from the M-Pesa message or bank slip: it is what the
@@ -47,7 +48,7 @@ export type PaymentTable = keyof typeof PAYMENT_TABLES;
 export async function assertCodeUnused(conn: Conn, code: string | null, except?: { table: PaymentTable; id: number }) {
   if (!code) return;
   for (const [table, spec] of Object.entries(PAYMENT_TABLES) as Array<[PaymentTable, (typeof PAYMENT_TABLES)[PaymentTable]]>) {
-    if (!(await conn.schema.hasTable(table))) continue; // a test database built with fewer tables
+    if (!(await hasTable(conn, table))) continue; // a test database built with fewer tables
     const query = spec.live(conn(table).whereRaw('UPPER(REPLACE(reference, \' \', \'\')) = ?', [code]));
     if (except && except.table === table) query.whereNot('id', except.id);
     const used = await query.first('id');

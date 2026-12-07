@@ -72,8 +72,9 @@ export default function Login() {
           <p className="text-blue-200 text-sm">Petrol Station Manager</p>
         </div>
       ) : (
-        <div className="mb-6 w-full max-w-sm rounded-2xl bg-white px-5 py-4 shadow-xl">
-          <img src={stationLogoUrl()} alt="NexGen" className="w-full" onError={() => setLogoFailed(true)} />
+        // A fixed box, so the sign-in form never jumps when the logo arrives.
+        <div className="mb-6 flex h-[136px] w-full max-w-sm items-center justify-center rounded-2xl bg-white px-5 py-4 shadow-xl">
+          <img src={stationLogoUrl()} alt="NexGen" className="h-full w-full object-contain" onError={() => setLogoFailed(true)} />
         </div>
       )}
 

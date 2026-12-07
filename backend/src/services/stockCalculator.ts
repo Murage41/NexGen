@@ -1,6 +1,7 @@
 import db from '../database';
 import { recountBatches } from './cacheRecounts';
 import type { Knex } from 'knex';
+import { hasTable } from '../utils/schemaCache';
 
 /**
  * Computed book stock for a tank as of a given point in time.
@@ -37,7 +38,7 @@ export async function computeBookStock(
     .first();
   const totalDelivered = parseFloat(deliveryResult?.total) || 0;
 
-  const hasAdjustments = await qb.schema.hasTable('tank_stock_adjustments');
+  const hasAdjustments = await hasTable(qb, 'tank_stock_adjustments');
   let totalAdjusted = 0;
   if (hasAdjustments) {
     const adjustmentResult = await qb('tank_stock_adjustments')
@@ -86,7 +87,7 @@ export async function computeBookStockAtTimes(
     .where('tank_id', tankId)
     .whereNull('deleted_at')
     .select(qb.raw('datetime(COALESCE(delivery_timestamp, created_at)) as at'), 'litres'));
-  if (await qb.schema.hasTable('tank_stock_adjustments')) {
+  if (await hasTable(qb, 'tank_stock_adjustments')) {
     add(await qb('tank_stock_adjustments')
       .where('tank_id', tankId)
       .select(qb.raw('datetime(adjustment_timestamp) as at'), 'litres_change as litres'));
@@ -198,7 +199,7 @@ export async function consumeBatchesFIFO(
     }));
 
   let adjustmentBatches: BatchSource[] = [];
-  if (await qb.schema.hasTable('tank_adjustment_batches')) {
+  if (await hasTable(qb, 'tank_adjustment_batches')) {
     adjustmentBatches = (await qb('tank_adjustment_batches as batch')
       .join('tank_stock_adjustments as adjustment', 'batch.adjustment_id', 'adjustment.id')
       .where('batch.tank_id', tankId)
@@ -386,7 +387,7 @@ export async function replayTankCogsFrom(
     .delete();
   await restoreBatchConsumptionRows(consumptionRows, qb);
 
-  const hasCorrections = await qb.schema.hasTable('cogs_corrections');
+  const hasCorrections = await hasTable(qb, 'cogs_corrections');
   const results: TankCogsReplayResult[] = [];
 
   for (const shift of shifts) {

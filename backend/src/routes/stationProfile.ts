@@ -1,9 +1,10 @@
 import { Router } from 'express';
+import fs from 'fs';
 import db from '../database';
 import { requireAdmin } from '../middleware/requireAdmin';
 import { validate } from '../middleware/validate';
 import { updateStationProfileSchema } from '../schemas';
-import { MAX_LOGO_BYTES, getStationProfile, logoMime, setStationLogo, stationLogo, updateStationProfile } from '../services/stationProfile';
+import { DEFAULT_LOGO_PATH, MAX_LOGO_BYTES, getStationProfile, logoMime, setStationLogo, stationLogo, updateStationProfile } from '../services/stationProfile';
 
 // The station profile (M8): read by everyone signed in (the phone shows it),
 // changed by administrators only.
@@ -59,11 +60,22 @@ router.delete('/logo', requireAdmin, async (req: any, res) => {
 
 // The logo picture itself. Public (it is on the station's canopy) so screens can
 // show it in an <img>, including the phone's sign-in page.
-export async function serveStationLogo(_req: any, res: any) {
+// The logo changes only when the owner uploads one (or NexGen's own is updated),
+// so Chrome keeps it and shows it at once, checking in the background whether it
+// changed; an unchanged logo is answered "same as before" without reading it.
+const DEFAULT_LOGO_STAMP = (() => {
+  try { return String(Math.round(fs.statSync(DEFAULT_LOGO_PATH).mtimeMs)); } catch { return '0'; }
+})();
+
+export async function serveStationLogo(req: any, res: any) {
   try {
+    const row = await db('station_profile').where({ id: 1 }).first('updated_at', db.raw('length(logo) as size'));
+    const tag = `"logo-${row?.size ? `${row.size}-${row.updated_at}` : `default-${DEFAULT_LOGO_STAMP}`}"`;
+    res.setHeader('Cache-Control', 'max-age=0, stale-while-revalidate=604800');
+    res.setHeader('ETag', tag);
+    if (req.headers['if-none-match'] === tag) return res.status(304).end();
     const logo = await stationLogo(db);
     res.setHeader('Content-Type', logo.mime);
-    res.setHeader('Cache-Control', 'no-cache');
     res.send(logo.data);
   } catch (err: any) {
     console.error('[stationProfile:logo:get] ERROR', err.message);

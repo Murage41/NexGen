@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { correctionApi, desktopApproval, getCorrection, getCorrections, getShiftCorrections, getBalanceMoves } from '../services/api';
 import { CorrectionUndo, correctionTitle, lineText } from '../../../../shared/ui/Corrections';
 import { describeShiftBalance } from '../../../../shared/ui/ShiftCorrection';
+import { useLatestRequest } from '../../../../shared/ui/latestRequest';
 
 // The Corrections register (docs/CORRECTIONS.md): every fix to a closed record,
 // newest first: corrections (undone here by a new correction), balance moves,
@@ -27,11 +28,14 @@ export default function Corrections() {
   const [detail, setDetail] = useState<any | null>(null);
   const [undoing, setUndoing] = useState(false);
 
+  const latest = useLatestRequest();
   async function load() {
+    const current = latest();
     try {
       setError('');
       const range = { from: from || undefined, to: to || undefined };
       const [corr, moves, old] = await Promise.all([getCorrections(range), getBalanceMoves(range), getShiftCorrections(range)]);
+      if (!current()) return;
       const list: Row[] = [
         ...(corr.data.data || []).map((c: any) => ({
           key: `c${c.id}`, kind: 'correction' as const, id: c.id, date: String(c.posting_date).slice(0, 10), tag: c.number,
@@ -53,7 +57,7 @@ export default function Corrections() {
       setRows(list);
     } catch (err: any) {
       console.error('[Corrections:load]', err?.response?.data || err?.message);
-      setError(err?.response?.data?.error || 'Corrections could not be loaded.');
+      if (current()) setError(err?.response?.data?.error || 'Corrections could not be loaded.');
     }
   }
 

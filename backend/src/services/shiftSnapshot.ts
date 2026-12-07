@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { computeShiftAccountability, roundMoney, shiftReconciliationBasis } from './shiftAccountability';
+import { hasTable } from '../utils/schemaCache';
 
 // Original figures come from the immutable close snapshot. The separate
 // current reader applies later corrections without changing that saved close.
@@ -33,10 +34,10 @@ export async function accountabilityFromRows(conn: Conn, shiftId: number) {
     .whereNull('deleted_at');
   const balances = shiftReconciliationBasis(shift) === 'balances_v1';
   const opening = await effectiveShiftOpening(conn, shift);
-  const fundsMovements = balances && await conn.schema.hasTable('shift_funds_movements')
+  const fundsMovements = balances && await hasTable(conn, 'shift_funds_movements')
     ? await conn('shift_funds_movements').where({ shift_id: shiftId }).whereNull('deleted_at').whereNull('reversed_by_record_correction_id')
     : [];
-  const deduction = balances && await conn.schema.hasTable('wage_deductions')
+  const deduction = balances && await hasTable(conn, 'wage_deductions')
     ? await conn('wage_deductions').where({ shift_id: shiftId }).whereNull('deleted_at').orderBy('id', 'desc').first()
     : null;
   return computeShiftAccountability({
@@ -58,7 +59,7 @@ export async function accountabilityFromRows(conn: Conn, shiftId: number) {
 // Start with the signed declaration, never the close snapshot: that snapshot
 // already includes any opening corrections made before close.
 export async function effectiveShiftOpening(conn: Conn, shift: any) {
-  const lines = shiftReconciliationBasis(shift) === 'balances_v1' && await conn.schema.hasTable('correction_lines')
+  const lines = shiftReconciliationBasis(shift) === 'balances_v1' && await hasTable(conn, 'correction_lines')
     ? await conn('correction_lines').where({ shift_id: shift.id, record_type: 'opening_funds' })
     : [];
   return effectiveOpeningFromLines(shift, lines);
