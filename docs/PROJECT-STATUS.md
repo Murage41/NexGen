@@ -4,12 +4,14 @@ Read at the start of every session; update when code, the station or the plan
 changes. What is left to build: `ROADMAP.md`. How to build:
 `ENGINEERING-STANDARDS.md`. How each area works: the manuals below.
 
-Last updated: 2026-12-07.
+Last updated: 2026-12-08.
 
 ## Station PC
 
-- **Runs update #29** (`332f0d9`, installed by 2026-11-28 per the owner's
-  report; merged into `main` as `2c027da`; see below), on top of #28
+- **Runs update #31** (`c24cdc1`, installed 2026-12-08: the owner's
+  `dev:status` showed one node program on 3001 and loopback 5173, ngrok and
+  health OK; merged into `main` with #30 on 2026-12-08; next update number
+  #32), on top of #30 `a3437f4` and #29 `332f0d9` (merged as `2c027da`), #28
   `69b0532` (backup taken), #27 `9453542`, #26 `1a428d9`, #25 `16b9642`, #24 `dab2acb`, #23 `123eb2a`, #22 `cdca8fa` and #21 `c97a87f` (one page per employee: owed, earned, pay due; tabs Pay,
   Shortages, Pay plan & details). Before it #20 `90e3022` (phone shift page
   in tabs, cash count first in Money) and #19 `c35dc4e` (desktop shift page
@@ -105,9 +107,8 @@ Last updated: 2026-12-07.
   (`backend\.env` and the matching `desktop\.env`; everyone signed in again).
   NexGen's logs don't record who made each change, so earlier misuse can't be
   ruled out; the owner was asked to look over Corrections and recent shifts.
-- **Pending station update #31** (`ROADMAP.md` item 8; committed 2026-12-07
-  on a branch on top of #30, merged into `main` after the station confirms;
-  next update number #32): NexGen on a
+- **Update #31 installed 2026-12-08** (`ROADMAP.md` item 8; `c24cdc1`,
+  PR #4, merged into `main` 2026-12-08): NexGen on a
   slow PC. One save protection for every form: the screens send each new
   record once (a second press, double-click or double Enter while the first
   is on its way is ignored, and a dark **Saving…** sign shows after 0.3 s),
@@ -137,9 +138,8 @@ Last updated: 2026-12-07.
   `test:double-submit`, `test:light-answers`; 53 suites. Not done yet: the
   integrity check's per-customer loops, paging of long lists, log rotation
   and indexes (item 8, phase 3).
-- **Pending station update #30** (`ROADMAP.md` item 7; committed 2026-12-05
-  on a branch, merged into `main` after the station confirms; next update
-  number #30): the desktop window keeps its screens on the PC
+- **Update #30 installed 2026-12-08** with #31 (`ROADMAP.md` item 7;
+  `a3437f4`, PR #3, merged into `main` 2026-12-08): the desktop window keeps its screens on the PC
   (the phone's worker, now shared as `shared/pwa/sw.js`) and shows
   "Starting NexGen…" until the backend answers, then Today; after 2 minutes
   "NexGen didn't start" with Start NexGen. After 10 seconds without an
@@ -175,7 +175,7 @@ Last updated: 2026-12-07.
 
 ## Development PC
 
-- `main` holds B2, the #17 merge, the docs cut and updates #18 to #28.
+- `main` holds B2, the #17 merge, the docs cut and updates #18 to #31.
   Pushed 2026-11-11 (owner asked). No worktrees; work in
   `D:\NexGen` on a branch.
 - Local-only archive branches (never push): `archive/old-phase-2b` (the

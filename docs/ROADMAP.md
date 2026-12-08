@@ -36,12 +36,13 @@ analyses stay in `D:\NexGen\.claude\plans\`.
    below; phases 1 (installable phone app) and 2 (desktop as a Windows app)
    and the NexGen side of 3 (Cloudflare link, owner's choice 2026-11-23)
    built for #29, installed by 2026-11-28; owner, 2026-11-22: build every
-   phase, then one station test-and-install pass. Next, #30: the desktop
-   window waits with "Starting NexGen…" (owner, 2026-11-28).
+   phase, then one station test-and-install pass. #30 (the desktop window
+   waits with "Starting NexGen…", owner 2026-11-28) installed 2026-12-08.
 8. **NexGen on a slow PC** (owner, 2026-12-07: pages load slowly on the
    station PC, logos half-load, a double press saves twice; NexGen may go to
-   slower PCs). Plan below; phases 1 and 2 and the one-program start built
-   for #31 (owner's choices, 2026-12-07).
+   slower PCs). Plan below; phases 1 and 2 and the one-program start
+   installed as #31 on 2026-12-08 (owner's choices, 2026-12-07). Next:
+   phase 3.
 
 Done: shift date on the open-shift form and B2 (money-only invoice notes)
 both went to the station with #18.
