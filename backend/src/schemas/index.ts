@@ -242,7 +242,8 @@ export const createShiftCreditSchema = z.object({
   amount: z.number().positive('amount must be greater than 0').optional(),
   fuel_type: z.enum(['petrol', 'diesel', 'other']).optional(),
   litres: z.number().positive('litres must be greater than 0').optional(),
-  description: optionalText(),
+  // Optional words about the debt (vehicle, driver, what Other was).
+  description: z.string().max(200, 'Keep the description under 200 letters').nullish(),
   limit_override: z.boolean().optional(),
   approval_token: z.string().max(1000).optional(),
 }).refine((data) => data.account_id || data.customer_name, {

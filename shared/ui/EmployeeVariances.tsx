@@ -152,6 +152,106 @@ function EarlierRecords({ debt }: { debt: any }) {
   );
 }
 
+const dayText = (date: string) =>
+  new Date(`${String(date).slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' });
+const STANDING: Record<string, [string, string]> = {
+  paid: ['Paid', 'bg-green-100 text-green-800'],
+  part: ['Part paid', 'bg-amber-100 text-amber-800'],
+  unpaid: ['Not paid', 'bg-red-100 text-red-800'],
+  none: ['Corrected to nothing', 'bg-gray-100 text-gray-600'],
+};
+
+// One shortage: paid oldest first. Open it to see what paid it and any
+// correction (a correction made later is owed on its own; earlier payments
+// stay where they were).
+function ShortageItem({ item }: { item: any }) {
+  const [label, tone] = STANDING[item.status] || STANDING.unpaid;
+  const corrections: any[] = item.corrections || [];
+  const paidWith: any[] = item.paid_with || [];
+  const hasDetail = corrections.length > 0 || paidWith.length > 0 || item.reason;
+  const head = (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0 text-sm">
+        <p className="font-semibold">
+          {item.title}{item.shift_id ? ` · Shift #${item.shift_id}` : ''}
+          <span className={`ml-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{label}</span>
+        </p>
+        <p className="text-xs text-gray-500">
+          {dayText(item.date)}
+          {corrections.length > 0 && item.closed_amount !== null ? ` · ${plain(item.closed_amount)} at close, corrected` : ''}
+        </p>
+      </div>
+      <div className="text-right shrink-0">
+        <p className="text-sm font-bold tabular-nums text-gray-800">{plain(item.amount)}</p>
+        <p className="text-xs tabular-nums text-gray-500">
+          {Number(item.owed) > 0 ? <span className="text-red-700">owed {plain(item.owed)}</span> : `paid ${plain(item.paid)}`}
+        </p>
+      </div>
+    </div>
+  );
+  const tint = item.status === 'paid' || item.status === 'none' ? 'border-l-green-600' : item.status === 'part' ? 'border-l-amber-500' : 'border-l-red-500';
+  return (
+    <li className={`border-l-4 border-t first:border-t-0 border-t-gray-100 px-3 py-2 ${tint}`}>
+      {!hasDetail ? head : (
+        <details>
+          <summary className="cursor-pointer list-none">{head}</summary>
+          <div className="mt-2 space-y-1 border-t border-gray-100 pt-2 text-xs text-gray-600">
+            {item.reason && <p>{item.reason}</p>}
+            {corrections.map((c: any) => (
+              <p key={c.id}>{dayText(c.date)}: {Number(c.change) > 0 ? 'raised' : 'lowered'} by {plain(c.change)}{c.reason ? ` · ${c.reason}` : ''}</p>
+            ))}
+            {paidWith.map((p: any, i: number) => (
+              <p key={`${p.id}-${i}`} className="flex justify-between gap-3">
+                <span>{p.title} {dayText(p.date)}{p.method ? ` · ${METHODS[p.method] || p.method}` : ''}{p.reference ? ` · ${p.reference}` : ''}</span>
+                <span className="tabular-nums text-green-700">{plain(p.amount)}</span>
+              </p>
+            ))}
+            {Number(item.owed) > 0 && (
+              <p className="flex justify-between gap-3 font-semibold text-red-700"><span>Still owed</span><span className="tabular-nums">{plain(item.owed)}</span></p>
+            )}
+          </div>
+        </details>
+      )}
+    </li>
+  );
+}
+
+// One payment (or move away, or old record) and the shortages it paid.
+function PaymentItem({ item, onReverse }: { item: any; onReverse?: () => void }) {
+  const details = [
+    dayText(item.date),
+    item.method ? METHODS[item.method] || item.method : '',
+    item.reference || '',
+    item.by ? `by ${item.by}` : '',
+  ].filter(Boolean).join(' · ');
+  const paid: any[] = item.paid || [];
+  return (
+    <li className="border-l-4 border-l-green-600 border-t first:border-t-0 border-t-gray-100 px-3 py-2">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 text-sm">
+          <p className="font-semibold">{item.title}</p>
+          <p className="text-xs text-gray-500">{details}</p>
+          {item.reason && <p className="text-xs text-gray-500">{item.reason}</p>}
+        </div>
+        <p className="shrink-0 text-sm font-bold tabular-nums text-green-700">{plain(item.amount)}</p>
+      </div>
+      {paid.length > 0 && (
+        <div className="mt-1 space-y-0.5 text-xs text-gray-600">
+          {paid.map((p: any, i: number) => (
+            <p key={i} className="flex justify-between gap-3">
+              <span>Paid {p.title === 'Shortage' ? 'shortage' : p.title.toLowerCase()}{p.shift_id ? `, Shift #${p.shift_id}` : ''} ({dayText(p.date)})</span>
+              <span className="tabular-nums">{plain(p.amount)}</span>
+            </p>
+          ))}
+        </div>
+      )}
+      {Number(item.credit_left) > 0 && <p className="mt-1 text-xs text-blue-700">{plain(item.credit_left)} not used yet: it pays the next shortage</p>}
+      {Number(item.unused) > 0 && <p className="mt-1 text-xs text-gray-500">{plain(item.unused)} had nothing to pay</p>}
+      {onReverse && <button type="button" className="mt-1 text-red-700 underline text-xs print:hidden" onClick={onReverse}>Reverse</button>}
+    </li>
+  );
+}
+
 export function VarianceStatementView({
   statement,
   self = false,
@@ -170,12 +270,18 @@ export function VarianceStatementView({
   inputClassName?: string;
 }) {
   const [showAll, setShowAll] = useState(false);
+  const [tab, setTab] = useState<'shortages' | 'payments' | 'statement'>('shortages');
   const [form, setForm] = useState<'' | 'repay' | 'move'>('');
   const [reversing, setReversing] = useState<any>(null);
   if (!statement) return null;
   const totals = statement.totals || {};
   const ledger: any[] = statement.ledger || [];
-  const shown = showAll ? ledger : ledger.slice(0, LEDGER_SHOWN);
+  const shortages: any[] = statement.shortages || [];
+  const payments: any[] = statement.payments || [];
+  const list = tab === 'shortages' ? shortages : tab === 'payments' ? payments : ledger;
+  const shown = showAll ? list : list.slice(0, LEDGER_SHOWN);
+  const chip = (on: boolean) => `px-3 py-1.5 rounded-full text-sm font-semibold border ${on ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-gray-300 text-gray-700'}`;
+  const openTab = (next: typeof tab) => { setTab(next); setShowAll(false); };
   const owes = Number(totals.owes || 0);
   const credit = Number(totals.credit || 0);
   const done = async () => {
@@ -220,7 +326,28 @@ export function VarianceStatementView({
         <BalanceMoveForm api={actions.move} approval={approval} initialFrom={{ kind: 'employee', id: statement.employee.id }} onDone={done} onCancel={() => setForm('')} inputClassName={inputClassName} />
       )}
 
-      {ledger.length === 0 ? <p className="text-sm text-gray-400">No shortages.</p> : (
+      <div className="flex flex-wrap gap-2 print:hidden">
+        <button type="button" className={chip(tab === 'shortages')} onClick={() => openTab('shortages')}>Shortages</button>
+        <button type="button" className={chip(tab === 'payments')} onClick={() => openTab('payments')}>Payments</button>
+        <button type="button" className={chip(tab === 'statement')} onClick={() => openTab('statement')}>Statement</button>
+      </div>
+
+      {tab === 'shortages' && (shortages.length === 0 ? <p className="text-sm text-gray-400">No shortages.</p> : (
+        <ol className="border rounded-lg overflow-hidden">
+          {shown.map((item) => <ShortageItem key={item.key} item={item} />)}
+        </ol>
+      ))}
+
+      {tab === 'payments' && (payments.length === 0 ? <p className="text-sm text-gray-400">No payments yet.</p> : (
+        <ol className="border rounded-lg overflow-hidden">
+          {shown.map((item) => (
+            <PaymentItem key={item.id} item={item}
+              onReverse={actions && item.type === 'repayment' && item.payment_id ? () => setReversing({ ...item, at: `${item.date}T09:00:00.000Z`, precision: 'date' }) : undefined} />
+          ))}
+        </ol>
+      ))}
+
+      {tab === 'statement' && (ledger.length === 0 ? <p className="text-sm text-gray-400">No shortages.</p> : (
         <ol className="border rounded-lg overflow-hidden">
           {shown.map((line) => {
             const adds = Number(line.amount) > 0;
@@ -250,10 +377,10 @@ export function VarianceStatementView({
             );
           })}
         </ol>
-      )}
-      {ledger.length > LEDGER_SHOWN && (
+      ))}
+      {list.length > LEDGER_SHOWN && (
         <button type="button" onClick={() => setShowAll(!showAll)} className="w-full py-2 text-sm text-blue-700 print:hidden">
-          {showAll ? 'Show fewer' : `Show all ${ledger.length}`}
+          {showAll ? 'Show fewer' : `Show all ${list.length}`}
         </button>
       )}
 

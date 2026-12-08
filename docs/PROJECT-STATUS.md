@@ -4,10 +4,22 @@ Read at the start of every session; update when code, the station or the plan
 changes. What is left to build: `ROADMAP.md`. How to build:
 `ENGINEERING-STANDARDS.md`. How each area works: the manuals below.
 
-Last updated: 2026-12-08.
+Last updated: 2026-12-08 (#32 pending).
 
 ## Station PC
 
+- **Update #32 pending** (owner asked 2026-12-08; committed and pushed on
+  branch `claude/project-thread-b1ftyk` 2026-12-08, owner asked; not yet on
+  the station; no migration, no backup needed): an optional **Description** box on the shift's Add debt for
+  money customers, desktop and phone; the words follow the fuel line on the
+  debt and the customer's statement. Small backend change (the server kept
+  only the fuel line for fuel debts), no migration, no new packages; backend,
+  desktop and phone rebuild. Suite `test:shift-debts-codes`; 53 suites pass.
+  Also in #32 (owner, 2026-12-08): the **Shortages tab** gets three lists,
+  Shortages (Paid / Part paid / Not paid, what paid each), Payments (what each
+  paid) and Statement (the #25 list); a correction to a closed shift counts
+  from the day it was made, so earlier payments stay where they were
+  (`ROADMAP.md` item 9). Suite `test:employee-variances`.
 - **Runs update #31** (`c24cdc1`, installed 2026-12-08: the owner's
   `dev:status` showed one node program on 3001 and loopback 5173, ngrok and
   health OK; merged into `main` with #30 on 2026-12-08; next update number

@@ -154,6 +154,63 @@ async function netting() {
     assert.equal(s.totals.owes, 9.95);
     console.log('PASS credit from the old records pays the next shortage');
   }
+
+  // E. Update #32: each shortage says what paid it, each payment what it
+  // paid, oldest shortage first. A correction made after the shift's day is
+  // owed on that shift from the day it was made: payments already made stay
+  // where they were.
+  {
+    const of = (s: any, e: Entry) => s.shortages.find((x: any) => x.shift_id === e.shift_id);
+    const s1 = shift('2026-09-01', -100);
+    const s2 = shift('2026-09-03', -50);
+    const p1 = entry('repayment', '2026-09-04', -150, { refundable: true, method: 'mpesa', reference: 'QK12AB34CD' });
+    let s: any = statement([s1, s2, p1], '2026-09-04');
+    assert.deepEqual(s.shortages.map((x: any) => [x.shift_id, x.status]), [[s2.shift_id, 'paid'], [s1.shift_id, 'paid']], 'latest first, both paid');
+    assert.deepEqual(of(s, s1).paid_with.map((p: any) => [p.id, p.amount, p.reference]), [[p1.id, 100, 'QK12AB34CD']]);
+    assert.deepEqual(s.payments[0].paid.map((x: any) => [x.shift_id, x.amount]), [[s1.shift_id, 100], [s2.shift_id, 50]], 'the payment lists what it paid, oldest first');
+
+    // A later correction raises the older shift by 40: it is owed there; the
+    // newer shortage stays paid.
+    const raise = entry('correction', '2026-09-10', 40, { shift_id: s1.shift_id, shift_date: '2026-09-01', reason: 'COR-1: pump 2 reading' });
+    s = statement([s1, s2, p1, raise], '2026-09-10');
+    assert.deepEqual([of(s, s1).status, of(s, s1).amount, of(s, s1).paid, of(s, s1).owed], ['part', 140, 100, 40], 'the raise is owed on its own shift');
+    assert.deepEqual([of(s, s2).status, of(s, s2).owed], ['paid', 0], 'the newer shortage stays paid');
+    assert.deepEqual([of(s, s1).closed_amount, of(s, s1).corrections.map((c: any) => [c.date, c.change])], [100, [['2026-09-10', 40]]]);
+    assert.equal(s.totals.owes, 40);
+
+    // The next payment pays the raise first (older shift), then a newer shortage.
+    const s3 = shift('2026-09-11', -30);
+    const p2 = entry('repayment', '2026-09-12', -50, { refundable: true, method: 'cash' });
+    s = statement([s1, s2, p1, raise, s3, p2], '2026-09-12');
+    assert.deepEqual(s.payments[0].paid.map((x: any) => [x.shift_id, x.amount]), [[s1.shift_id, 40], [s3.shift_id, 10]]);
+    assert.deepEqual([of(s, s1).status, of(s, s3).status, of(s, s3).owed, s.totals.owes], ['paid', 'part', 20, 20]);
+    console.log('PASS each shortage shows what paid it; a later raise is owed on its own shift and earlier payments stay put');
+  }
+
+  // F. A correction made later lowers a paid shortage: the freed money is
+  // credit and pays the next open shortage at once; a shortage corrected to
+  // nothing says so; money beyond everything waits as credit.
+  {
+    const of = (s: any, e: Entry) => s.shortages.find((x: any) => x.shift_id === e.shift_id);
+    const s1 = shift('2026-10-01', -100);
+    const p1 = entry('repayment', '2026-10-02', -100, { refundable: true });
+    const s2 = shift('2026-10-03', -50);
+    const lower = entry('correction', '2026-10-05', -40, { shift_id: s1.shift_id, shift_date: '2026-10-01' });
+    let s: any = statement([s1, p1, s2, lower], '2026-10-05');
+    assert.deepEqual([of(s, s1).status, of(s, s1).amount, of(s, s1).paid], ['paid', 60, 60]);
+    assert.deepEqual([of(s, s2).status, of(s, s2).paid, of(s, s2).owed], ['part', 40, 10], 'freed money pays the next shortage');
+    assert.deepEqual(s.payments[0].paid.map((x: any) => [x.shift_id, x.amount]), [[s1.shift_id, 60], [s2.shift_id, 40]]);
+    assert.deepEqual([s.totals.owes, s.totals.credit], [10, 0]);
+
+    const gone = shift('2026-10-06', -70);
+    s = statement([gone, entry('correction', '2026-10-08', -70, { shift_id: gone.shift_id, shift_date: '2026-10-06' })], '2026-10-08');
+    assert.deepEqual([s.shortages[0].status, s.shortages[0].amount, s.totals.owes], ['none', 0, 0], 'corrected to nothing');
+
+    const over = entry('repayment', '2026-10-10', -150, { refundable: true });
+    s = statement([shift('2026-10-09', -100), over], '2026-10-10');
+    assert.deepEqual([s.payments[0].applied, s.payments[0].credit_left, s.totals.credit], [100, 50, 50], 'what pays nothing yet is credit');
+    console.log('PASS a later lowering frees money for the next shortage; corrected-away and credit are shown');
+  }
 }
 
 async function carryOver() {

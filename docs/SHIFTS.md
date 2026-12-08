@@ -37,7 +37,10 @@ Record, through their own forms:
   top), then Petrol, Diesel or Other, then litres or amount: type either and the
   other fills in at this shift's pump price. A KES 10,000 sale is kept as
   exactly KES 10,000. Other (oil, gas, a cash loan) is an amount only, for money
-  customers. A money customer owes the amount; an invoice customer's fill goes
+  customers. For a money customer an optional **Description** box (vehicle,
+  driver, what Other was) is added after the fuel line, e.g. "Diesel 10 L at
+  227.00 · KCA 123A", and shows on the shift and the customer's statement.
+  A money customer owes the amount; an invoice customer's fill goes
   on their next invoice. Breaking a customer's limit needs an administrator's
   approval ([Customers](CUSTOMERS.md)). Fuel on account can't be more than that
   fuel's pumps sold on the shift, checked at close.
