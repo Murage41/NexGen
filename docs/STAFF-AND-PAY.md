@@ -71,15 +71,27 @@ salary.
 - No write-offs and no paying back (owner decision, 24 Sep 2026). Older ones
   stay on record, labelled.
 
-**Shortages list:** desktop **Employees → Shortages** column, phone the
-employee's card. Columns: date, shift, shortage, paid, still owed.
-
 **Record payment** (administrators): amount, cash / M-Pesa / bank, date,
 reference. If the money goes into an open shift's till, choose that shift and
 count it there. It pays the oldest shortage first; a wrong one is reversed.
 
-If a shortage gets smaller after it was paid (a correction), what was paid is
-the attendant's credit and pays their next shortage. It is never paid out.
+**Shortages tab** (employee page, desktop and phone, and My Account), three
+lists, latest first:
+- **Shortages:** each short shift marked **Paid**, **Part paid** or **Not
+  paid**, with what is still owed. Tap one to see the payments that paid it
+  and any correction.
+- **Payments:** each payment (and balance move) with the shortages it paid,
+  and any part not used yet. Reverse is here.
+- **Statement:** everything in the order it happened, with what was owed
+  after each line.
+
+**A closed shift corrected later** (from #32): the change counts from the day
+the correction was made. Payments already made stay on the shortages they
+paid. A raise is owed on that shift (Part paid) and the next payment pays it
+before newer shortages. If a shortage gets smaller after it was paid, what
+was paid on it becomes the attendant's credit and pays their other open
+shortages, oldest first. It is never paid out. What they owe in total is
+the same either way.
 
 ## What employees see
 
@@ -87,8 +99,7 @@ the attendant's credit and pays their next shortage. It is never paid out.
 this month, in payroll but not paid, not in any payroll yet; the full pay plan;
 shifts not yet in payroll (earned, taken from the till, left), payroll runs
 (tap for details) and every payment with its date and how it was paid.
-**Shortages:** what is still owed on top, then one list, latest first: red adds
-to the debt (shortages), green takes it off (payments, balance moves, old
-write-offs), each line with what was owed after it. Surpluses are not listed:
-they are the station's. The admin's Pay and Shortages tabs on an employee's
+**Shortages:** what is still owed on top, then the same three lists as the
+admin sees (Shortages with Paid / Part paid / Not paid, Payments, Statement),
+read-only. Surpluses are not listed: they are the station's. The admin's Pay and Shortages tabs on an employee's
 page are the same views, with Record payment, Move balance and Reverse. 

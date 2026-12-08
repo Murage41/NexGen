@@ -278,6 +278,10 @@ allocation tables, not only a direct link column (general payments carry no
   `for t in $(grep -o '"test:[a-z0-9-]*"' package.json | tr -d '"'); do npm run -s $t >/dev/null 2>&1 && echo "ok $t" || echo "FAIL $t"; done`
 - **Mutation check new logic:** plant each important bug (remove a guard,
   change a sign) and confirm a test fails; restore the file afterwards.
+- **Changing a figure worked out on every read** (shortages, balances): keep
+  a copy of the old function, compare old and new on thousands of random
+  histories and on the data copy, and say which cases differ and why
+  (done for #32's shortage order).
 - **Test what a screen starts with, not only typed values.** A prefilled
   figure the owner relies on (the daily wage at close) is behaviour. Update
   #16 silently started it at 0 and its tests passed because they always typed

@@ -535,7 +535,8 @@ export default function ShiftRecord() {
       if (body.fuel_type === 'other') return;
       return submitInvoice({ account_id: newCredit.account_id, fuel_type: body.fuel_type, litres: body.litres, amount: body.amount });
     }
-    return submitCredit({ account_id: newCredit.account_id, ...body });
+    const description = newCredit.description.trim();
+    return submitCredit({ account_id: newCredit.account_id, ...body, ...(description ? { description } : {}) });
   }
 
   function selectAccount(account: any) {
@@ -957,6 +958,12 @@ export default function ShiftRecord() {
                   <CustomerField value={debtCustomer} onOpen={() => setPicker('debt')} />
                   {debtCustomer && (
                     <DebtFields value={debt} onChange={setDebt} prices={shiftPrices} allowOther={selectedBillingMode !== 'invoice'} />
+                  )}
+                  {debtCustomer && selectedBillingMode !== 'invoice' && (
+                    <input value={newCredit.description} maxLength={200}
+                      onChange={(e) => setNewCredit({ ...newCredit, description: e.target.value })}
+                      placeholder="Description (optional), e.g. vehicle or driver"
+                      className="w-full rounded-lg border border-gray-300 p-3 text-sm" />
                   )}
                   <button type="button" onClick={handleAddDebt} disabled={!debtCustomer || !debtReady(debt)}
                     className="w-full bg-gray-800 text-white py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-1 disabled:opacity-40">

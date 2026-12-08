@@ -15,6 +15,9 @@ import { hasTable } from '../utils/schemaCache';
 // - If a shortage later turns out smaller (a balance move on their own shift)
 //   after they paid it, what they paid is their credit: it pays their next
 //   shortage automatically.
+// - A correction made after the shift's day counts from the day it was made
+//   (update #32): payments already applied stay on the shortages they paid; a
+//   raise is owed on that shift and paid before newer shortages.
 // - Entries (employee_variance_entries) are never edited; a mistaken payment
 //   is marked reversed. Nothing stores a balance: computeVarianceStatement
 //   derives it from the entries on every read. Write-offs and paybacks made
@@ -62,18 +65,26 @@ type Covered = {
 };
 const emptyCovered = (): Covered => ({ repaid: 0, moved: 0, recovered_before: 0, cleared_before: 0, waived: 0 });
 
-type Owner = { covered: Covered; charges: Charge[] };
-type Charge = { owner: Owner; remaining: number };
+type Owner = { covered: Covered; charges: Charge[]; paidWith: Link[] };
+// Something owed. Payments pay the oldest first: by shift date (a shortage
+// raised later by a correction keeps its shift's date), then as recorded.
+type Charge = { owner: Owner; remaining: number; date: string; seq: number };
 type RowState = Owner & {
   shift_id: number;
   date: string;
   seq: number;
   amount: number;
   closed: number;
+  // The shortage at the end of its own day (as closed, plus same-day
+  // corrections), then the running figure as later corrections come in.
+  start: number;
+  net: number;
   entries: VarianceEntry[];
   legacy: EventState[];
 };
-type EventState = Owner & { entry: VarianceEntry; applied: number; unused: number };
+type EventState = Owner & { entry: VarianceEntry; applied: number; unused: number; pays: Link[]; creditLeft: number };
+// Which money paid which shortage (update #32), in cents.
+type Link = { payer: EventState; owner: Owner; amount: number; kind: keyof Covered; money: boolean };
 // The employee's money that pays nothing yet (paid more than a shortage turned
 // out to be): it pays their next shortage automatically.
 type CreditItem = { owner: EventState; remaining: number; kind: 'repaid' | 'recovered_before' | 'moved' };
@@ -166,6 +177,68 @@ const LEDGER_TITLES: Record<string, string> = {
   legacy_reversal: 'Owed again',
 };
 
+// What a payment, move or old record is called on every list.
+function eventTitle(e: VarianceEntry) {
+  const amount = toCents(e.amount);
+  if (e.entry_type === 'move') return amount > 0 ? 'Balance moved here' : 'Balance moved away';
+  if (e.entry_type === 'legacy_settlement') return amount > 0 ? 'Charged in the old records' : 'Settled in the old records';
+  return LEDGER_TITLES[e.entry_type] || 'Adjustment';
+}
+
+const linkTotal = (links: Link[]) => links.reduce((sum, l) => sum + l.amount, 0);
+const isEvent = (owner: Owner): owner is EventState => 'entry' in owner;
+
+// One shortage (or other amount owed) on the Shortages list: what it came to,
+// what paid it (oldest shortage first), and what is still owed.
+function shortageView(owner: RowState | EventState) {
+  const owed = owner.charges.reduce((sum, c) => sum + c.remaining, 0);
+  const paid = linkTotal(owner.paidWith);
+  const charged = paid + owed;
+  const status = charged <= 0 ? 'none' : owed <= 0 ? 'paid' : paid > 0 ? 'part' : 'unpaid';
+  const paidWith = owner.paidWith.filter((l) => l.amount > 0).map((l) => {
+    const e = l.payer.entry;
+    return {
+      id: e.id, type: e.entry_type, title: eventTitle(e), date: String(e.entry_date).slice(0, 10),
+      method: e.method || null, reference: e.reference || null, amount: toMoney(l.amount),
+    };
+  });
+  const common = { amount: toMoney(charged), paid: toMoney(paid), owed: toMoney(owed), status, paid_with: paidWith };
+  if (isEvent(owner)) {
+    const e = owner.entry;
+    return {
+      key: `entry-${e.id}`, shift_id: e.shift_id ?? null, date: String(e.entry_date).slice(0, 10), title: eventTitle(e),
+      reason: e.reason || null, closed_amount: null as number | null, corrections: [] as any[], ...common,
+    };
+  }
+  return {
+    key: `shift-${owner.shift_id}`, shift_id: owner.shift_id, date: owner.date, title: 'Shortage', reason: null as string | null,
+    closed_amount: toMoney(Math.max(0, owner.closed)),
+    corrections: owner.entries.filter((e) => e.entry_type === 'correction').map((e) => ({
+      id: e.id, date: String(e.entry_date).slice(0, 10), change: toMoney(toCents(e.amount)), reason: e.reason || null, reference: e.reference || null,
+    })),
+    ...common,
+  };
+}
+
+// One payment (or move away, or old record) on the Payments list: the
+// shortages it paid, and any part not used yet.
+function paymentView(ev: EventState) {
+  const e = ev.entry;
+  return {
+    id: e.id, type: e.entry_type, title: eventTitle(e), date: String(e.entry_date).slice(0, 10),
+    shift_id: e.shift_id ?? null, payment_id: e.payment_id ?? null, method: e.method || null, reference: e.reference || null,
+    reason: e.reason || null, by: e.approved_by_name || e.created_by_name || null,
+    amount: Math.abs(toMoney(toCents(e.amount))), applied: toMoney(ev.applied),
+    credit_left: toMoney(ev.creditLeft), unused: toMoney(ev.unused),
+    paid: ev.pays.filter((l) => l.amount > 0).map((l) => {
+      const owner = l.owner as RowState | EventState;
+      return isEvent(owner)
+        ? { shift_id: owner.entry.shift_id ?? null, date: String(owner.entry.entry_date).slice(0, 10), title: eventTitle(owner.entry), amount: toMoney(l.amount) }
+        : { shift_id: owner.shift_id, date: owner.date, title: 'Shortage', amount: toMoney(l.amount) };
+    }),
+  };
+}
+
 // Pure: every shortage and payment as one list, latest first, each with what
 // was owed after it. Red lines add to the debt, green lines take it off. Only
 // what really moved the debt is listed, so the top line's balance is the net
@@ -196,17 +269,9 @@ function buildLedger(rows: RowState[], events: EventState[]) {
       const change = Math.max(0, total) - before;
       add(e, e.entry_type === 'shift' ? 'Shortage' : change > 0 ? 'Shortage raised by a correction' : 'Shortage reduced by a correction', change);
     }
-    for (const ev of row.legacy) {
-      add(ev.entry, toCents(ev.entry.amount) > 0 ? 'Charged in the old records' : 'Settled in the old records', settled(ev));
-    }
+    for (const ev of row.legacy) add(ev.entry, eventTitle(ev.entry), settled(ev));
   }
-  for (const ev of events) {
-    const type = ev.entry.entry_type;
-    const title = type === 'move'
-      ? (toCents(ev.entry.amount) > 0 ? 'Balance moved here' : 'Balance moved away')
-      : LEDGER_TITLES[type] || 'Adjustment';
-    add(ev.entry, title, settled(ev));
-  }
+  for (const ev of events) add(ev.entry, eventTitle(ev.entry), settled(ev));
   lines.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime() || a.id - b.id);
   let balance = 0;
   return lines
@@ -223,8 +288,11 @@ export function computeVarianceStatement(input: VarianceEntry[], asOf: string) {
   const rows = new Map<number, RowState>();
   const events: EventState[] = [];
   const newEvent = (entry: VarianceEntry): EventState => ({
-    entry, applied: 0, unused: 0, covered: emptyCovered(), charges: [],
+    entry, applied: 0, unused: 0, covered: emptyCovered(), charges: [], paidWith: [], pays: [], creditLeft: 0,
   });
+  // Corrections made after the shift's day, worked through on the day they
+  // were made (update #32): money already applied stays where it was.
+  const laterCorrections: { row: RowState; entry: VarianceEntry }[] = [];
   const rowFor = (entry: VarianceEntry) => {
     const id = Number(entry.shift_id);
     let row = rows.get(id);
@@ -235,10 +303,13 @@ export function computeVarianceStatement(input: VarianceEntry[], asOf: string) {
         seq: Number(entry.id),
         amount: 0,
         closed: 0,
+        start: 0,
+        net: 0,
         entries: [],
         legacy: [],
         covered: emptyCovered(),
         charges: [],
+        paidWith: [],
       };
       rows.set(id, row);
     }
@@ -252,6 +323,8 @@ export function computeVarianceStatement(input: VarianceEntry[], asOf: string) {
       const row = rowFor(entry);
       row.amount += toCents(entry.amount);
       if (entry.entry_type === 'shift') row.closed += toCents(entry.amount);
+      if (entry.entry_type === 'correction' && String(entry.entry_date).slice(0, 10) > row.date) laterCorrections.push({ row, entry });
+      else row.start += toCents(entry.amount);
       row.entries.push(entry);
     } else if (entry.entry_type === 'legacy_kept') {
       // A surplus the old system kept: surpluses are the station's anyway.
@@ -268,34 +341,48 @@ export function computeVarianceStatement(input: VarianceEntry[], asOf: string) {
     for (let i = charges.length - 1; i >= 0; i -= 1) if (charges[i].remaining <= 0) charges.splice(i, 1);
     credit = credit.filter((item) => item.remaining > 0);
   };
+  const byAge = (a: Charge, b: Charge) => a.date.localeCompare(b.date) || a.seq - b.seq;
+  // Remember which money paid which shortage.
+  const link = (payer: EventState, owner: Owner, amount: number, kind: keyof Covered, money: boolean) => {
+    if (amount <= 0) return;
+    owner.covered[kind] += amount;
+    const last = payer.pays[payer.pays.length - 1];
+    if (last && last.owner === owner && last.kind === kind) {
+      last.amount += amount;
+      return;
+    }
+    const made: Link = { payer, owner, amount, kind, money };
+    payer.pays.push(made);
+    owner.paidWith.push(made);
+  };
   // Pays charges oldest first; returns what it paid.
-  const payCharges = (targets: Charge[], amount: number, kind: keyof Covered) => {
+  const payCharges = (targets: Charge[], amount: number, kind: keyof Covered, payer: EventState, money: boolean) => {
     let left = amount;
-    for (const charge of targets) {
+    for (const charge of [...targets].sort(byAge)) {
       if (left <= 0) break;
       const take = Math.min(charge.remaining, left);
       if (take <= 0) continue;
       charge.remaining -= take;
-      charge.owner.covered[kind] += take;
+      link(payer, charge.owner, take, kind, money);
       left -= take;
     }
     prune();
     return amount - left;
   };
   // Something is owed: the employee's credit pays it first; the rest is owed.
-  const addCharge = (owner: Owner, amount: number) => {
+  const addCharge = (owner: Owner, amount: number, date: string, seq: number) => {
     let left = amount;
     for (const item of credit) {
       if (left <= 0) break;
       const take = Math.min(item.remaining, left);
       item.remaining -= take;
       item.owner.applied += take;
-      owner.covered[item.kind] += take;
+      link(item.owner, owner, take, item.kind, true);
       left -= take;
     }
     prune();
     if (left > 0) {
-      const charge = { owner, remaining: left };
+      const charge = { owner, remaining: left, date, seq };
       charges.push(charge);
       owner.charges.push(charge);
     }
@@ -303,26 +390,72 @@ export function computeVarianceStatement(input: VarianceEntry[], asOf: string) {
   // A payment pays charges; what is left of money the employee handed over is
   // their credit. Anything else left simply pays nothing.
   const pay = (ev: EventState, targets: Charge[], amount: number, kind: keyof Covered, money: boolean) => {
-    const used = payCharges(targets, amount, kind);
+    const used = payCharges(targets, amount, kind, ev, money);
     ev.applied += used;
     const left = amount - used;
     if (left <= 0) return;
     if (money && kind !== 'cleared_before' && kind !== 'waived') credit.push({ owner: ev, remaining: left, kind });
     else ev.unused += left;
   };
+  // A shortage made smaller after its day: what is still owed on it goes
+  // first, then what paid it, latest payment first. Money handed over comes
+  // back as the employee's credit and pays whatever else is owed, oldest
+  // first; anything else (old write-offs) simply pays nothing.
+  const reduce = (row: RowState, amount: number) => {
+    let left = amount;
+    for (const charge of [...row.charges].reverse()) {
+      if (left <= 0) break;
+      const take = Math.min(charge.remaining, left);
+      charge.remaining -= take;
+      left -= take;
+    }
+    prune();
+    for (let i = row.paidWith.length - 1; i >= 0 && left > 0; i -= 1) {
+      const l = row.paidWith[i];
+      const take = Math.min(l.amount, left);
+      if (take <= 0) continue;
+      l.amount -= take;
+      row.covered[l.kind] -= take;
+      l.payer.applied -= take;
+      left -= take;
+      if (l.money && l.kind !== 'cleared_before' && l.kind !== 'waived') credit.push({ owner: l.payer, remaining: take, kind: l.kind });
+      else l.payer.unused += take;
+    }
+    for (const item of credit) {
+      if (!charges.length) break;
+      const used = payCharges(charges, item.remaining, item.kind, item.owner, true);
+      item.remaining -= used;
+      item.owner.applied += used;
+    }
+    prune();
+  };
 
   // Oldest first by business date; on the same date, in the order recorded.
-  type Item = { date: string; seq: number; row?: RowState; event?: EventState };
+  // A correction made after the shift's day comes on the day it was made.
+  type Item = { date: string; seq: number; row?: RowState; event?: EventState; correction?: { row: RowState; entry: VarianceEntry } };
   const items: Item[] = [
     ...[...rows.values()].map((row) => ({ date: row.date, seq: row.seq, row })),
     ...events.map((event) => ({ date: String(event.entry.entry_date).slice(0, 10), seq: Number(event.entry.id), event })),
+    ...laterCorrections.map((correction) => ({ date: String(correction.entry.entry_date).slice(0, 10), seq: Number(correction.entry.id), correction })),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.seq - b.seq);
 
   for (const item of items) {
+    if (item.correction) {
+      // Raised: the extra is owed on that shift (paid before newer shortages).
+      // Lowered: see reduce. Payments made before it stay where they were.
+      const { row, entry } = item.correction;
+      const before = Math.max(0, row.net);
+      row.net += toCents(entry.amount);
+      const after = Math.max(0, row.net);
+      if (after > before) addCharge(row, after - before, row.date, row.seq);
+      else if (after < before) reduce(row, before - after);
+      continue;
+    }
     if (item.row) {
       const row = item.row;
+      row.net = row.start;
       // A shortage is owed. A surplus is the station's and pays nothing.
-      if (row.amount > 0) addCharge(row, row.amount);
+      if (row.net > 0) addCharge(row, row.net, row.date, row.seq);
       // What the old debt system did about this shift: what it cleared, what
       // the employee handed over, then anything it still charged.
       const order = (ev: EventState) => (toCents(ev.entry.amount) > 0 ? 3 : ev.entry.refundable ? 2 : 1);
@@ -332,7 +465,7 @@ export function computeVarianceStatement(input: VarianceEntry[], asOf: string) {
           const money = Boolean(ev.entry.refundable);
           pay(ev, row.charges, -amount, money ? 'recovered_before' : 'cleared_before', money);
         } else if (amount > 0) {
-          addCharge(row, amount);
+          addCharge(row, amount, row.date, row.seq);
         }
       }
       continue;
@@ -348,7 +481,7 @@ export function computeVarianceStatement(input: VarianceEntry[], asOf: string) {
       case 'move':
         // A balance move between employees (services/balanceMoves.ts). Onto
         // them: owed. Off them: money they paid, recorded on someone else.
-        if (amount > 0) addCharge(ev, amount);
+        if (amount > 0) addCharge(ev, amount, String(ev.entry.entry_date).slice(0, 10), Number(ev.entry.id));
         else if (amount < 0) pay(ev, charges, -amount, 'moved', Boolean(ev.entry.refundable));
         break;
       case 'waiver': {
@@ -360,13 +493,16 @@ export function computeVarianceStatement(input: VarianceEntry[], asOf: string) {
       default:
         // History (money paid back, an old repayment reversed), and anything
         // newer this code doesn't know: an amount owed is owed, a credit pays.
-        if (amount > 0) addCharge(ev, amount);
+        if (amount > 0) addCharge(ev, amount, String(ev.entry.entry_date).slice(0, 10), Number(ev.entry.id));
         else if (amount < 0) pay(ev, charges, -amount, 'waived', false);
     }
   }
 
   const owes = charges.reduce((sum, c) => sum + c.remaining, 0);
   const creditLeft = credit.reduce((sum, item) => sum + item.remaining, 0);
+  for (const item of credit) item.owner.creditLeft += item.remaining;
+  const legacyEvents = [...rows.values()].flatMap((row) => row.legacy);
+  const latestFirst = (a: { date: string; seq: number }, b: { date: string; seq: number }) => b.date.localeCompare(a.date) || b.seq - a.seq;
   // Only shifts that had a shortage are the employee's; a surplus is the station's.
   const rowViews = [...rows.values()]
     .filter((row) => row.amount > 0 || row.closed > 0)
@@ -379,6 +515,21 @@ export function computeVarianceStatement(input: VarianceEntry[], asOf: string) {
       .sort((a, b) => String(b.entry.entry_date).localeCompare(String(a.entry.entry_date)) || b.entry.id - a.entry.id)
       .map(eventView),
     ledger: buildLedger([...rows.values()], events),
+    // Update #32: each shortage with what paid it (oldest first), and each
+    // payment with the shortages it paid. Latest first.
+    shortages: [
+      ...[...rows.values()]
+        .filter((row) => row.amount > 0 || row.closed > 0 || row.charges.length > 0 || row.paidWith.length > 0)
+        .map((row) => ({ date: row.date, seq: row.seq, view: shortageView(row) })),
+      ...events
+        .filter((ev) => toCents(ev.entry.amount) > 0)
+        .map((ev) => ({ date: String(ev.entry.entry_date).slice(0, 10), seq: Number(ev.entry.id), view: shortageView(ev) })),
+    ].sort(latestFirst).map((item) => item.view),
+    payments: [...events, ...legacyEvents]
+      .filter((ev) => toCents(ev.entry.amount) < 0)
+      .map((ev) => ({ date: String(ev.entry.entry_date).slice(0, 10), seq: Number(ev.entry.id), view: paymentView(ev) }))
+      .sort(latestFirst)
+      .map((item) => item.view),
     totals: {
       owes: toMoney(owes),
       // Money they paid that pays nothing yet: it pays their next shortage.

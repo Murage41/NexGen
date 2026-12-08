@@ -512,7 +512,8 @@ export default function ShiftDetail() {
       if (body.fuel_type === 'other') return;
       return submitInvoice({ account_id: newCredit.account_id, fuel_type: body.fuel_type, litres: body.litres, amount: body.amount });
     }
-    return submitCredit({ account_id: newCredit.account_id, ...body });
+    const description = newCredit.description.trim();
+    return submitCredit({ account_id: newCredit.account_id, ...body, ...(description ? { description } : {}) });
   }
 
   // An approved retry (limit_override) rethrows, so the approval prompt shows why.
@@ -1408,7 +1409,17 @@ export default function ShiftDetail() {
               </div>
               <div>
                 {debtCustomer
-                  ? <DebtFields value={debt} onChange={setDebt} prices={shift.pump_prices} allowOther={selectedBillingMode !== 'invoice'} compact />
+                  ? (
+                    <div className="space-y-2">
+                      <DebtFields value={debt} onChange={setDebt} prices={shift.pump_prices} allowOther={selectedBillingMode !== 'invoice'} compact />
+                      {selectedBillingMode !== 'invoice' && (
+                        <input value={newCredit.description} maxLength={200}
+                          onChange={(e) => setNewCredit({ ...newCredit, description: e.target.value })}
+                          placeholder="Description (optional), e.g. vehicle or driver"
+                          className="w-full rounded-lg border border-gray-300 p-2 text-sm" />
+                      )}
+                    </div>
+                  )
                   : <p className="pt-7 text-sm text-gray-400">Choose the customer first.</p>}
               </div>
               <button onClick={handleAddDebt} disabled={!debtCustomer || !debtReady(debt)}

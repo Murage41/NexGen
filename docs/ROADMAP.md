@@ -30,7 +30,8 @@ analyses stay in `D:\NexGen\.claude\plans\`.
    station as #27.
 6. **Shift screens: debts, payment codes, closing** (owner, 2026-11-20; agreed
    2026-11-21 without a notes box on Add debt, and with the close notes back).
-   Plan below; built for #28.
+   Plan below; built for #28. Owner, 2026-12-08: a description box on Add
+   debt after all; built for #32 (below).
 7. **Phone and Windows apps** (owner, 2026-11-21: a native-feeling phone app
    and maybe a Windows app, keeping remote control from the phone). Plan
    below; phases 1 (installable phone app) and 2 (desktop as a Windows app)
@@ -43,6 +44,11 @@ analyses stay in `D:\NexGen\.claude\plans\`.
    slower PCs). Plan below; phases 1 and 2 and the one-program start
    installed as #31 on 2026-12-08 (owner's choices, 2026-12-07). Next:
    phase 3.
+9. **Shortages tab: which shortages are paid** (owner, 2026-12-08: show the
+   shortages paid oldest first, and separately the shortages and the
+   payments; bundle with #32, propose before building). Owner chose three
+   lists 2026-12-08, and asked that a closed-shift change after payments be
+   handled; built for #32 (plan below).
 
 Done: shift date on the open-shift form and B2 (money-only invoice notes)
 both went to the station with #18.
@@ -289,6 +295,47 @@ shortages on one long page.
   https://quickbooks.intuit.com/learn-support/en-us/accounts-receivable/create-and-view-customer-statements/00/186219);
   one record per thing with tabs (SAP Fiori object page, above).
 
+## Shortages tab: paid oldest first (owner, 2026-12-08), built for #32
+
+**Today:** the Shortages tab (admin's employee page, phone employee page,
+attendant's My Account; one view, `shared/ui/EmployeeVariances.tsx`) shows
+only the #25 dated list (`statement.ledger`). The server already works out,
+oldest shift date first, each shortage's paid and still owed
+(`statement.rows`: `paid`, `owed`, `status` open/settled) and each payment's
+used and unused part (`statement.events`) in `computeVarianceStatement`
+(`backend/src/services/employeeVariances.ts`), but no screen shows them since
+#25. It does not record which payment paid which shortage. Pay is never
+reduced for a shortage (`payrollMutations.ts` refuses it).
+
+**Built** (owner chose this 2026-12-08; no database change): chips on the
+Shortages tab.
+- **Shortages:** each shortage, latest first, with Paid / Part paid / Not
+  paid, paid and still owed; open one to see which payments paid it.
+- **Payments:** each payment or balance move, with the shortages it paid and
+  any part not used yet (it pays the next shortage). Reverse lives here.
+- **Statement:** today's dated list with owed after each line.
+- Server: the same FIFO pass also lists payment-to-shortage pairs
+  (`statement.shortages`, `statement.payments`).
+- **Closed shift changed after payments** (owner, 2026-12-08): a correction
+  dated after the shift's day is worked through on its own date, so payments
+  already applied stay put. A raise is owed on that shift and paid before
+  newer shortages (charges are paid by shift date); a lowering frees what was
+  paid on it, latest payment first, as credit that pays other open shortages
+  at once. Totals are unchanged: on random histories of shifts, corrections,
+  payments and moves old and new totals always matched; they can differ only
+  where an old write-off (before 24 Sep 2026) met a later raise, which the
+  write-off now no longer covers. The data copy (shifts to #157, 4
+  attendants) gave the same totals and the same per-shift figures.
+  Suite `test:employee-variances` (sections E and F).
+- Won't solve: payments always pay the oldest first (no choosing); reversing
+  a payment still recounts as if it never happened.
+- Practice: payments settle the oldest open items first (Dynamics 365
+  automatic settlement,
+  https://learn.microsoft.com/en-us/dynamics365/finance/accounts-receivable/automatic-settlement-prioritization);
+  an outstanding (open items) statement beside an activity statement (OCA
+  partner statements,
+  https://github.com/OCA/account-financial-reporting/blob/16.0/partner_statement/).
+
 ## Undo and delete recounts (owner, 2026-11-12), built for #26
 
 **Today** (audit 2026-11-12): most figures already recount from active
@@ -414,6 +461,12 @@ and Close sat below all tab content.
   the M-Pesa code is the key for matching the statement and spotting
   duplicates (https://tallysolutions.com/ssa/business-guides/reconcile-mpesa-bank-payments-kenya/).
 - Won't solve: NexGen can't confirm a code is real; old debts keep no litres.
+- **#32 (owner, 2026-12-08):** optional Description on Add debt for money
+  customers, desktop and phone. Kept in the debt's existing description after
+  the fuel line ("Diesel 10 L at 227.00 · KCA 123A"); Other keeps the typed
+  words alone; at most 200 letters. No database change. Invoice customers'
+  fills have no description column, so they get no box (owner passed on a
+  reference per fill, 2026-11-18). Suite `test:shift-debts-codes`.
 
 ## Phone and Windows apps (owner, 2026-11-21)
 

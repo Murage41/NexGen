@@ -1266,14 +1266,17 @@ router.post('/:id/credits', requireAuth, requireOwnShiftOrAdmin, validate(create
         throw Object.assign(new Error('Cannot modify a closed shift.'), { httpStatus: 400 });
       }
       // A fuel debt is entered in litres or amount at the shift's pump price;
-      // its description says what was taken. Other debts are an amount.
+      // its description says what was taken, then what was typed (vehicle,
+      // driver). Other debts are an amount with the typed description.
       const fuel = fuelType === 'petrol' || fuelType === 'diesel'
         ? await fuelDebtFigures(trx, { fuelType, shiftDate: String(shift.shift_date || getKenyaDate()).slice(0, 10), litres: req.body.litres, amount: req.body.amount })
         : null;
       const amount = fuel ? fuel.amount : Number(req.body.amount);
-      const debtDescription = fuel
+      const typedDescription = typeof description === 'string' ? description.trim() : '';
+      const fuelLine = fuel
         ? `${fuelType === 'petrol' ? 'Petrol' : 'Diesel'} ${fuel.litres.toLocaleString('en-KE', { maximumFractionDigits: 3 })} L at ${fuel.price.toFixed(2)}`
-        : description || null;
+        : '';
+      const debtDescription = [fuelLine, typedDescription].filter(Boolean).join(' · ') || null;
       // Customers are created in Credits by an administrator, never here: a
       // typed name that matches no customer is refused for everyone. account_id
       // is what current screens send; the name lookup serves cached clients.

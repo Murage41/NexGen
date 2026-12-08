@@ -115,12 +115,28 @@ async function main() {
     const other = await db('shift_credits').where({ shift_id: open }).orderBy('id', 'desc').first();
     assert.deepEqual([other.fuel_type, other.litres], [null, null]);
     assert.equal((await credit({ fuel_type: 'diesel' })).status, 400, 'litres or amount is needed');
+    console.log('PASS debts in litres or amount at the pump price, kept as shown; Other is an amount');
+
+    // ---- 4. A typed description (update #32): after the fuel line, or alone on Other ----
+    assert.equal(other.description, null, 'Other with nothing typed has no description');
+    assert.equal((await credit({ fuel_type: 'petrol', litres: 10, description: '  KCA 123A, driver Otieno ' })).status, 201);
+    const described = await db('shift_credits').where({ shift_id: open }).orderBy('id', 'desc').first();
+    assert.equal(described.description, 'Petrol 10 L at 216.00 · KCA 123A, driver Otieno', 'fuel line first, then the typed words');
+    const statementRow = await db('credits').where({ id: described.credit_id }).first();
+    assert.equal(statementRow.description, described.description, 'the customer statement shows the same words');
+    assert.equal((await credit({ fuel_type: 'other', amount: 800, description: 'Engine oil 1 L' })).status, 201);
+    assert.equal((await db('shift_credits').where({ shift_id: open }).orderBy('id', 'desc').first()).description, 'Engine oil 1 L', 'Other keeps the typed words');
+    assert.equal((await credit({ fuel_type: 'diesel', litres: 5, description: '   ' })).status, 201);
+    assert.equal((await db('shift_credits').where({ shift_id: open }).orderBy('id', 'desc').first()).description, 'Diesel 5 L at 227.00', 'spaces only add nothing');
+    assert.equal((await credit({ fuel_type: 'other', amount: 100, description: 'x'.repeat(201) })).status, 400, 'a description over 200 letters is refused');
+    console.log('PASS a typed description follows the fuel line, stands alone on Other, and reaches the statement');
+
     // An invoice customer's fill by amount: no pump asked, though two pumps sell diesel.
     const fill = await call('POST', `/shifts/${open}/invoice-consumption`, { account_id: billed, fuel_type: 'diesel', amount: 5000, litres: 22.026 });
     assert.equal(fill.status, 201, JSON.stringify(fill.body));
     assert.deepEqual([Number(fill.body.data.retail_amount), Number(fill.body.data.litres), Number(fill.body.data.retail_price_at_time)], [5000, 22.026, 227]);
     assert.equal((await call('POST', `/shifts/${open}/invoice-consumption`, { account_id: billed, fuel_type: 'diesel', litres: 10 })).body.data.retail_amount, 2270);
-    console.log('PASS debts in litres or amount at the pump price, kept as shown; Other is an amount; no pump choice');
+    console.log('PASS an invoice fill by amount needs no pump choice');
   } finally {
     server?.close();
     await db.destroy();
