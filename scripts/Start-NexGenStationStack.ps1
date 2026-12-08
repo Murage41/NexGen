@@ -23,6 +23,18 @@ if (Test-PortListening -Port 3001) {
   exit 0
 }
 
+# Skip a second start within 2 minutes: the NexGen window (nexgen-start: link) and
+# the sign-in task can both ask while NexGen is still starting, before the backend
+# listens on 3001. npm run dev:stop clears this mark, so a manual restart works.
+$StartMark = Join-Path $Logs "last-start.txt"
+if ((Test-Path $StartMark) -and (((Get-Date) - (Get-Item $StartMark).LastWriteTime).TotalMinutes -lt 2)) {
+  $skipped = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+  Add-Content -Path $LogFile -Value "`n[$skipped] Start skipped: NexGen was started less than 2 minutes ago."
+  Write-Host "NexGen was started less than 2 minutes ago and is still starting."
+  exit 0
+}
+Set-Content -Path $StartMark -Value (Get-Date -Format "yyyy-MM-dd HH:mm:ss")
+
 # When the Cloudflare connector is installed as a Windows service, Windows keeps
 # the remote link running, so NexGen no longer starts ngrok.
 $cloudflare = Get-Service -Name "cloudflared" -ErrorAction SilentlyContinue

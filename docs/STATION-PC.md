@@ -28,14 +28,31 @@ station profile.
 
 ## Desktop app
 
-- The desktop screens open as their own NexGen window. Install once, in
-  Microsoft Edge on the station PC: open `http://localhost:5173`, then
-  **Settings and more (…) → Apps → Install this site as an app**, tick
-  **Pin to taskbar** / **Pin to Start**, and in `edge://apps` choose **More
-  options → Auto-start on device login**.
+- The desktop screens open as their own NexGen window. Install once on the
+  station PC: open `http://localhost:5173`, then
+  - in **Chrome**: the install icon at the right end of the address bar (or
+    **⋮ → Cast, save, and share → Install NexGen…**); then in
+    `chrome://apps` right-click NexGen and tick **Start app when you sign
+    in**;
+  - in **Edge**: **Settings and more (…) → Apps → Install this site as an
+    app**; then in `edge://apps` choose **More options → Auto-start on device
+    login**.
+  Pin the window to the taskbar (right-click its taskbar icon).
 - It only works on this PC. Away from the station, use the phone app (it
   installs on a laptop the same way) until named desktop logins exist.
-- If the window opens before NexGen has started, wait a moment and press F5.
+- The window keeps its screens on the PC, so it opens even before NexGen has
+  started (for example at sign-in, while the start-up task waits 45 seconds).
+  It shows **Starting NexGen…** and opens Today as soon as NexGen answers.
+- If NexGen hasn't answered after 10 seconds, the window starts it through
+  the NexGen start link, installed once with `npm run startlink:install` (this
+  Windows user only, no administrator). The first time, Chrome asks **Open
+  Windows PowerShell?**: tick **Always allow localhost:5173…** and press
+  **Open**. A blue window may flash for a moment. Starting twice is safe:
+  NexGen does nothing if it is running or was started less than 2 minutes ago
+  (`npm run dev:stop` clears that). The link can only start NexGen.
+- If nothing answers within 2 minutes the window shows **NexGen didn't
+  start** with **Start NexGen**; if that fails too, restart the PC.
+- Way back: `npm run startlink:uninstall`; the window then only waits.
 
 ## Phone app
 

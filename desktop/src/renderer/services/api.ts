@@ -4,6 +4,7 @@ import { notify, doneMessageFor, errorText } from '../../../../shared/ui/Notify'
 const baseURL = import.meta.env.VITE_API_URL ||
   localStorage.getItem('nexgen_api_url') ||
   'http://localhost:3001/api';
+export const apiBaseURL = baseURL;
 const desktopKey = import.meta.env.VITE_DESKTOP_KEY ||
   (!import.meta.env.PROD ? 'nexgen-desktop-2026' : '');
 
