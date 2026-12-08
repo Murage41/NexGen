@@ -6,6 +6,7 @@ import { createTankStockAdjustmentSchema } from '../schemas';
 import { computeBookStock, recomputeCache, recomputeDipsForTankFromDate } from '../services/stockCalculator';
 import { getKenyaDate } from '../utils/timezone';
 import { averageDailySalesByTank, recountShiftTankSnapshotsFrom, tanksWithStockNow } from '../services/tankStock';
+import { hasTable } from '../utils/schemaCache';
 
 const router = Router();
 
@@ -66,7 +67,7 @@ async function latestCostPerLitre(tankId: number, trx: any): Promise<number | nu
     .first();
   if (deliveryBatch) return Number(deliveryBatch.cost_per_litre);
 
-  if (await trx.schema.hasTable('tank_adjustment_batches')) {
+  if (await hasTable(trx, 'tank_adjustment_batches')) {
     const adjustmentBatch = await trx('tank_adjustment_batches')
       .where({ tank_id: tankId })
       .where('cost_per_litre', '>', 0)

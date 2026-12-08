@@ -36,8 +36,13 @@ analyses stay in `D:\NexGen\.claude\plans\`.
    below; phases 1 (installable phone app) and 2 (desktop as a Windows app)
    and the NexGen side of 3 (Cloudflare link, owner's choice 2026-11-23)
    built for #29, installed by 2026-11-28; owner, 2026-11-22: build every
-   phase, then one station test-and-install pass. Next, #30: the desktop
-   window waits with "Starting NexGen…" (owner, 2026-11-28).
+   phase, then one station test-and-install pass. #30 (the desktop window
+   waits with "Starting NexGen…", owner 2026-11-28) installed 2026-12-08.
+8. **NexGen on a slow PC** (owner, 2026-12-07: pages load slowly on the
+   station PC, logos half-load, a double press saves twice; NexGen may go to
+   slower PCs). Plan below; phases 1 and 2 and the one-program start
+   installed as #31 on 2026-12-08 (owner's choices, 2026-12-07). Next:
+   phase 3.
 
 Done: shift date on the open-shift form and B2 (money-only invoice notes)
 both went to the station with #18.
@@ -506,6 +511,50 @@ registering a URI scheme
 and the browser's app-link prompt with "Always allow" for secure origins
 including localhost (https://textslashplain.com/2020/02/20/bypassing-appprotocol-prompts/).
 
+## NexGen on a slow PC (owner, 2026-12-07), phases 1-2 and one program built for #31
+
+Found on a 567-shift test station (report: Claude Doc "Speed up NexGen on
+slow PCs"): seven add actions saved twice on a double press (expenses, cash
+customer and supplier payments, deliveries without an invoice number, dips,
+suppliers, employees); Expenses showed another month's figures when answers
+came back out of order; the logo had no reserved space (the menu dropped
+57 px) and was fetched again every time; no compression (phone app 612 KB
+instead of 161 KB, My Account 782 KB instead of 22 KB); My Account asked
+the database 581 questions, Today 155 (30 of them table checks); the station
+runs about 15 programs (~510 MB) on a PC with under 4 GB of memory.
+
+- **Phase 1 (built):** one save protection: every screen POST carries an
+  Idempotency-Key and a second identical press joins the first
+  (`shared/ui/requestGuard.ts`); the server stores each keyed add once and
+  replays its answer (`idempotentAdds`). Pages that reload ignore late
+  answers (`shared/ui/latestRequest.ts`) and keep figures while refreshing.
+  Fixed logo box (desktop menu, phone sign-in).
+- **Phase 2 (built):** compression; the logo kept by Chrome with a change
+  check (ETag, 304); hashed phone files kept a year; My Account/Pay read in
+  batches and trimmed; grouped customer balances; table checks remembered;
+  monthly report readings in one query.
+- **One program (built, owner added it to #31):** the station runs the built
+  backend, which also serves the desktop screens on loopback port 5173,
+  instead of `tsx watch` + `vite preview` + concurrently + npm wrappers.
+  `NODE_ENV` stays unset: in NexGen it switches the backend to
+  localhost-only with strict CORS, which would cut off phones on the
+  station Wi-Fi.
+- **Phase 3 (later, after #31 is on the station):** indexes on
+  `credits.account_id` / `shift_id` (migration), log rotation, paging long
+  lists, the integrity check's per-customer loops. Hardware first: the station has under 4 GB of memory;
+  8 GB (a matching DDR3 pair) is the cheapest big gain, then an SSD if the
+  disk is a hard drive.
+- **Kept on purpose:** SQLite `synchronous = FULL` (power-cut safety).
+
+Sources: Stripe, idempotent requests
+(https://docs.stripe.com/api/idempotent_requests); IETF Idempotency-Key
+header draft (https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/);
+React, fetching with an ignore flag
+(https://react.dev/learn/you-might-not-need-an-effect#fetching-data);
+web.dev, optimise layout shift (https://web.dev/articles/optimize-cls);
+Express, performance best practices
+(https://expressjs.com/en/advanced/best-practice-performance.html).
+
 ## Later, in order
 
 - **B4** Expense corrections (category, date, amount).
@@ -527,7 +576,7 @@ including localhost (https://textslashplain.com/2020/02/20/bypassing-appprotocol
 - **I1–I2** Period lock; originally reported versus amended period figures.
 - **J** Housekeeping, one slice at a time: input validation (pumps, prices,
   tanks), date/uniqueness rules, error logging, backup schedule/retention and
-  restore tests, measured performance, phone/desktop parity, dependency
+  restore tests, measured performance (item 8), phone/desktop parity, dependency
   vulnerabilities (`npm audit`: 23 findings on 2026-10-24), public-repo
   privacy (names in pushed migrations 018/023 and one-off `repair_*`/`fix_*`
   scripts), money rounding policy, API shapes and paging.

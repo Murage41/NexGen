@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { createHash } from 'node:crypto';
+import { hasTable } from '../utils/schemaCache';
 
 export interface DebtClearance {
   employeeId: number;
@@ -33,7 +34,7 @@ export async function clearRecordedEmployeeDebt(db: Knex, input: DebtClearance, 
   return db.transaction(async trx => {
     // Since migration 047 what an employee owes lives in their variances; the
     // old debt records are history and must not change.
-    requireCondition(!(await trx.schema.hasTable('employee_variance_entries')), 'Employee balances are now kept as variances. Write off under Employees, Variances instead. Nothing was changed.');
+    requireCondition(!(await hasTable(trx, 'employee_variance_entries')), 'Employee balances are now kept as variances. Write off under Employees, Variances instead. Nothing was changed.');
     const integrity = await trx.raw('PRAGMA integrity_check');
     requireCondition(integrity.length === 1 && integrity[0].integrity_check === 'ok', 'Database integrity check failed.');
     requireCondition((await trx.raw('PRAGMA foreign_key_check')).length === 0, 'Foreign-key check failed.');
@@ -67,7 +68,7 @@ export async function clearRecordedEmployeeDebt(db: Knex, input: DebtClearance, 
     await trx('staff_debts').where({employee_id: input.employeeId}).whereIn('id', [...expectedIds]).update({status: 'cleared', balance: 0});
     await trx('credit_accounts').where({id: account.id}).update({balance: 0});
     const reviewIds: number[] = [];
-    if (await trx.schema.hasTable('staff_debt_reviews')) {
+    if (await hasTable(trx, 'staff_debt_reviews')) {
       for (const debt of selected) {
         const [id] = await trx('staff_debt_reviews').insert({staff_debt_id: debt.id, status: debt.recovery_status || 'confirmed', reason: `Administrative clearance of KES ${Number(debt.balance).toFixed(2)} to zero. ${input.reason} No new cash receipt or payroll deduction posted.`, actor_id: null});
         reviewIds.push(id);

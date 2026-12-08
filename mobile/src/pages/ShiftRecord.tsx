@@ -1,5 +1,6 @@
 import { ShiftFunds, validOpeningAmount } from '../../../shared/ui/ShiftFunds';
 import { useState, useEffect, useRef } from 'react';
+import { useLatestRequest } from '../../../shared/ui/latestRequest';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { getShift, updateReadings, updateCollections, addShiftExpense, deleteShiftExpense, addShiftCredit, deleteShiftCredit, reverseShiftCreditReceipt, getCreditAccounts, addInvoiceConsumption, deleteInvoiceConsumption, getCurrentPrices, addShiftCreditReceipt, getExpenseCategories, createOperationKey, attendantApproval, addPaymentCode } from '../services/api';
 import { CustomerField, CustomerPicker } from '../../../shared/ui/CustomerPicker';
@@ -167,9 +168,14 @@ export default function ShiftRecord() {
     return { cumulative: Math.round(((rolloversSoFar + 1) * capacity + raw) * 100) / 100, rolledOver: true };
   }
 
+  // Only the shift on screen now may fill it: going to the next shift twice
+  // never shows the earlier answer under the later shift (shared/ui/latestRequest).
+  const latestShift = useLatestRequest();
   async function loadShift(options: { resolveConflict?: 'readings' | 'collections' } = {}) {
+    const current = latestShift();
     try {
       const res = await getShift(parseInt(id!));
+      if (!current()) return;
       const d = res.data.data;
       setShiftStatus(d.status || 'open');
       setShiftFunds(d);

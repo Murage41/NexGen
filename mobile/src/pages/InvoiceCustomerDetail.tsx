@@ -134,9 +134,9 @@ export default function InvoiceCustomerDetail() {
     await loadPage();
   }
 
+  // The first load shows Loading; a refresh after a save keeps the figures on screen.
   async function loadPage() {
     try {
-      setLoading(true);
       setError('');
       const [monitorResponse, historyResponse, invoiceResponse, paymentResponse] = await Promise.all([
         getInvoiceCustomerMonitor({ recent_limit: 1 }),

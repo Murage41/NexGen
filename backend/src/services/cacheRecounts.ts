@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { hasTable, hasColumn } from '../utils/schemaCache';
 
 // Three stored balances are kept for speed and must always equal their source
 // records (ENGINEERING-STANDARDS.md §2, Category C):
@@ -42,9 +43,9 @@ const usedFrom = (column: 'batch_id' | 'adjustment_batch_id', effectColumn: 'del
 
 // Stock adjustments came with migration 026; very small test schemas leave them out.
 async function batchFormulas(conn: Conn) {
-  const effects = await conn.schema.hasTable('tank_adjustment_batch_effects');
-  const adjustmentBatches = await conn.schema.hasTable('tank_adjustment_batches')
-    && await conn.schema.hasColumn('batch_consumption', 'adjustment_batch_id');
+  const effects = await hasTable(conn, 'tank_adjustment_batch_effects');
+  const adjustmentBatches = await hasTable(conn, 'tank_adjustment_batches')
+    && await hasColumn(conn, 'batch_consumption', 'adjustment_batch_id');
   return {
     delivery: usedFrom('batch_id', 'delivery_batch_id', effects),
     adjustment: adjustmentBatches ? usedFrom('adjustment_batch_id', 'adjustment_batch_id', effects) : null,

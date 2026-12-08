@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import compression from 'compression';
 import cors, { CorsOptionsDelegate } from 'cors';
 import path from 'path';
 import db, { dataDir } from './database';
@@ -31,7 +32,7 @@ import payrollRouter from './routes/payroll';
 import operationsRouter from './routes/operations';
 import paymentCodesRouter from './routes/paymentCodes';
 import stationProfileRouter, { serveStationLogo } from './routes/stationProfile';
-import { pruneCompletedIdempotencyRecords } from './services/idempotency';
+import { idempotentAdds, pruneCompletedIdempotencyRecords } from './services/idempotency';
 
 const app = express();
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
@@ -83,6 +84,9 @@ const corsOptionsDelegate: CorsOptionsDelegate = (req, callback) => {
 };
 
 app.use(cors(corsOptionsDelegate));
+// Answers and the phone app's files are compressed: phones on mobile data and a
+// busy station PC send and receive several times less.
+app.use(compression());
 app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '12mb' }));
 
 app.use((req, res, next) => {
@@ -188,6 +192,8 @@ app.post('/api/health/phase1-backfill', requireAdmin, async (_req, res) => {
 app.get('/api/station-profile/logo', serveStationLogo);
 
 app.use('/api', requireAuth);
+// A save sent twice with the same operation key is recorded once (services/idempotency.ts).
+app.use('/api', idempotentAdds(db));
 app.use('/api/employees', employeesRouter);
 app.use('/api/pumps', pumpsRouter);
 app.use('/api/tanks', tanksRouter);
@@ -210,16 +216,51 @@ app.use('/api/operations', operationsRouter);
 app.use('/api/payment-codes', paymentCodesRouter);
 app.use('/api/station-profile', stationProfileRouter);
 
+// Built files carry their content in their name, so browsers keep them for good;
+// the page and the service worker are checked every time.
+const builtFiles = (dist: string) => express.static(dist, {
+  setHeaders: (res, filePath) => {
+    if (filePath.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    else res.setHeader('Cache-Control', 'no-cache');
+  },
+});
+
 const mobileDist = path.join(__dirname, '../../mobile/dist');
-app.use('/mobile', express.static(mobileDist));
+app.use('/mobile', builtFiles(mobileDist));
 app.get('/mobile/*', (_req, res) => {
   res.sendFile(path.join(mobileDist, 'index.html'));
 });
 
+// Station mode (`--serve-desktop`, from Start-NexGenStationStack.ps1): this same
+// program also serves the desktop screens (desktop/dist) on http://localhost:5173,
+// instead of a second program (vite preview) and its wrappers. Only on this PC's
+// own loopback addresses: the desktop screens carry the desktop key, so they must
+// never be reachable from the network or the remote link (those use port 3001).
+const SERVE_DESKTOP = process.argv.includes('--serve-desktop');
+const DESKTOP_PORT = Number(process.env.DESKTOP_PORT || 5173);
+
+function serveDesktopScreens() {
+  const desktopDist = path.join(__dirname, '../../desktop/dist');
+  const screens = express();
+  screens.disable('x-powered-by');
+  screens.use(compression());
+  screens.use(builtFiles(desktopDist));
+  screens.get('*', (_req, res) => res.sendFile(path.join(desktopDist, 'index.html')));
+  for (const host of ['127.0.0.1', '::1']) {
+    screens.listen(DESKTOP_PORT, host, () => {
+      console.log(`NexGen desktop screens on http://${host.includes(':') ? `[${host}]` : host}:${DESKTOP_PORT}`);
+    }).on('error', (err: NodeJS.ErrnoException) => {
+      // A PC without IPv6 has no ::1; 127.0.0.1 is enough for Chrome's localhost.
+      if (host === '::1' && (err.code === 'EADDRNOTAVAIL' || err.code === 'EAFNOSUPPORT')) return;
+      console.error(`[desktop-screens] ERROR cannot listen on ${host}:${DESKTOP_PORT}:`, err.message);
+    });
+  }
+}
+
 async function start() {
   assertAuthConfiguration();
 
-  await db.migrate.latest();
+  await runPendingMigrations();
   await db.raw('PRAGMA journal_mode = WAL');
   await db.raw('PRAGMA busy_timeout = 5000');
   const idempotencyRetentionDays = Number(process.env.IDEMPOTENCY_RETENTION_DAYS || 90);
@@ -232,6 +273,26 @@ async function start() {
   app.listen(PORT, HOST, () => {
     console.log(`NexGen API running on http://${HOST}:${PORT}`);
   });
+  if (SERVE_DESKTOP) serveDesktopScreens();
+}
+
+// Migrations stay TypeScript files (a pushed migration is never edited). When this
+// program runs from the compiled backend/dist, they are read through tsx only on a
+// start that has migrations to run, so a normal start loads no TypeScript at all.
+async function runPendingMigrations() {
+  if (!__filename.endsWith('.js')) {
+    await db.migrate.latest();
+    return;
+  }
+  const [, pending] = await db.migrate.list();
+  if (pending.length === 0) return;
+  const { register } = require('tsx/cjs/api') as { register: () => () => void };
+  const unregister = register();
+  try {
+    await db.migrate.latest();
+  } finally {
+    unregister();
+  }
 }
 
 start().catch((err) => {

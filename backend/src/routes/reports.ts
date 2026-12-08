@@ -572,16 +572,29 @@ async function computeMonthlyReport(month: string) {
       wages: number;
     }> = {};
 
+    // Every closed shift's readings in one question per few hundred shifts, not one per shift.
+    const readingsByShift = new Map<number, any[]>();
+    const closedIds = closedShifts.map((shift: any) => Number(shift.id));
+    for (let i = 0; i < closedIds.length; i += 500) {
+      const rows = await db('pump_readings')
+        .join('pumps', 'pump_readings.pump_id', 'pumps.id')
+        .whereIn('pump_readings.shift_id', closedIds.slice(i, i + 500))
+        .orderBy('pump_readings.id')
+        .select('pump_readings.shift_id', 'pump_readings.amount_sold', 'pump_readings.litres_sold', 'pumps.fuel_type');
+      for (const row of rows) {
+        const list = readingsByShift.get(Number(row.shift_id)) || [];
+        list.push(row);
+        readingsByShift.set(Number(row.shift_id), list);
+      }
+    }
+
     for (const shift of closedShifts) {
       const dayKey = shift.shift_date || (shift.start_time as string).split('T')[0];
       if (!dailyMap[dayKey]) {
         dailyMap[dayKey] = { sales: 0, invoice_price_adjustments: 0, petrol_litres: 0, diesel_litres: 0, expenses: 0, wages: 0 };
       }
 
-      const readings = await db('pump_readings')
-        .join('pumps', 'pump_readings.pump_id', 'pumps.id')
-        .where('pump_readings.shift_id', shift.id)
-        .select('pump_readings.amount_sold', 'pump_readings.litres_sold', 'pumps.fuel_type');
+      const readings = readingsByShift.get(Number(shift.id)) || [];
 
       for (const r of readings) {
         dailyMap[dayKey].sales += Number(r.amount_sold) || 0;

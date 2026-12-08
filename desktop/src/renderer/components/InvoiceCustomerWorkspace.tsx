@@ -186,9 +186,9 @@ export default function InvoiceCustomerWorkspace({
     await onChanged();
   }
 
+  // The first load shows Loading; a refresh after a save keeps the figures on screen.
   async function loadWorkspace() {
     try {
-      setLoading(true);
       setError('');
       await Promise.all([loadHistory(1), loadDocuments(), loadAccount()]);
     } catch (err: any) {

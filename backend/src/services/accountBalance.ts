@@ -18,6 +18,41 @@ export async function readAccountBalance(accountId: number, qb: Knex = db): Prom
 }
 
 /**
+ * readAccountBalance for many accounts at once: the same rules, two grouped
+ * questions instead of two per account (the Today drift check runs this on
+ * every open). Employee accounts still read their variance statement each.
+ */
+export async function readAccountBalances(
+  accounts: Array<{ id: number; type?: string | null; billing_mode?: string | null; employee_id?: number | null }>,
+  qb: Knex = db,
+): Promise<Map<number, number>> {
+  const result = new Map<number, number>();
+  const money: number[] = [];
+  const invoice: number[] = [];
+  for (const account of accounts) {
+    if (account.type === 'employee') {
+      result.set(Number(account.id), (await getVarianceStatement(qb, Number(account.employee_id))).totals.owes);
+    } else if (account.billing_mode === 'invoice') invoice.push(Number(account.id));
+    else money.push(Number(account.id));
+  }
+  for (let i = 0; i < money.length; i += 500) {
+    const ids = money.slice(i, i + 500);
+    const rows = await qb('credits').whereIn('account_id', ids).whereNull('deleted_at').where('balance', '>', 0)
+      .groupBy('account_id').select('account_id').sum('balance as total');
+    const totals = new Map(rows.map((row: any) => [Number(row.account_id), Number(row.total || 0)]));
+    for (const id of ids) result.set(id, Math.max(0, totals.get(id) || 0));
+  }
+  for (let i = 0; i < invoice.length; i += 500) {
+    const ids = invoice.slice(i, i + 500);
+    const rows = await qb('customer_invoices').whereIn('account_id', ids).whereNull('deleted_at').whereIn('status', ['issued', 'partial'])
+      .groupBy('account_id').select('account_id').sum('balance as total');
+    const totals = new Map(rows.map((row: any) => [Number(row.account_id), Number(row.total || 0)]));
+    for (const id of ids) result.set(id, Math.max(0, totals.get(id) || 0));
+  }
+  return result;
+}
+
+/**
  * Recompute the cached `credit_accounts.balance` from source data.
  *
  * **Why**: `credit_accounts.balance` is a Category C cache (see data-immutability

@@ -2,7 +2,7 @@ $ErrorActionPreference = "SilentlyContinue"
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 
-Write-Host "Expected station mode ports: backend 3001, desktop 5173, and ngrok inspector 4040 while ngrok is the remote link."
+Write-Host "Expected station mode ports: backend 3001 and desktop 5173 (one node program since #31), and ngrok inspector 4040 while ngrok is the remote link."
 Write-Host "Port 5174 is the mobile Vite dev server and is only expected in full dev mode.`n"
 
 Write-Host "Startup tasks"
@@ -62,7 +62,7 @@ if ($cloudflare) {
 }
 
 Write-Host "`nRecent startup logs"
-foreach ($LogName in @("nexgen-station-stack.log", "nexgen-dev-stack.log")) {
+foreach ($LogName in @("nexgen-station-stack.log", "nexgen-ngrok.log", "nexgen-dev-stack.log")) {
   $path = Join-Path $Root "logs\$LogName"
   if (Test-Path $path) {
     Write-Host "`n$LogName"

@@ -6,6 +6,7 @@ import { BalanceMoveList } from '../../../../shared/ui/BalanceMove';
 import { correctionApi, desktopApproval, addPaymentCode } from '../services/api';
 import { CorrectionForm, OriginalCloseFigures, RECORD_LABELS, ShiftCorrectionsBanner, type RecordType } from '../../../../shared/ui/Corrections';
 import { useState, useEffect, useRef } from 'react';
+import { useLatestRequest } from '../../../../shared/ui/latestRequest';
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   getShift, updateReadings, updateCollections, addShiftExpense,
@@ -217,9 +218,14 @@ export default function ShiftDetail() {
     }
   }
 
+  // Only the shift on screen now may fill it: going to the next shift twice
+  // never shows the earlier answer under the later shift (shared/ui/latestRequest).
+  const latestShift = useLatestRequest();
   async function loadShift(options: { resolveConflict?: 'readings' | 'collections' } = {}) {
+    const current = latestShift();
     try {
       const res = await getShift(parseInt(id!));
+      if (!current()) return;
       const d = res.data.data;
       setShift(d);
       if (options.resolveConflict === 'readings' || readingConflictRevision === null) {

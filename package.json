@@ -20,6 +20,7 @@
     "station": "concurrently -n \"BACKEND,DESKTOP\" -c \"bgBlue.bold,bgMagenta.bold\" \"cd backend && npm run dev\" \"cd desktop && npm run serve\"",
     "station:tunnel": "concurrently -n \"BACKEND,DESKTOP,TUNNEL\" -c \"bgBlue.bold,bgMagenta.bold,bgYellow.bold\" \"cd backend && npm run dev\" \"cd desktop && npm run serve\" \"ngrok start nexgen\"",
     "station:bg": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Start-NexGenStationStack.ps1 -WithTunnel",
+    "station:classic:bg": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Start-NexGenStationStack.ps1 -WithTunnel -Classic",
     "dev:status": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Get-NexGenStatus.ps1",
     "dev:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Stop-NexGenLocal.ps1",
     "startup:install": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Install-NexGenStartupTask.ps1 -WithTunnel",
@@ -28,7 +29,8 @@
     "startlink:uninstall": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Uninstall-NexGenStartLink.ps1",
     "machine:spec": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Get-NexGenMachineSpec.ps1",
     "build:mobile": "cd mobile && npm run build",
-    "build:desktop": "cd desktop && npm run build:web"
+    "build:desktop": "cd desktop && npm run build:web",
+    "build:backend": "cd backend && npm run build"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

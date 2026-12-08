@@ -4,6 +4,7 @@ import { ShiftCorrectionList, describeShiftBalance } from '../../../shared/ui/Sh
 import { BalanceMoveList } from '../../../shared/ui/BalanceMove';
 import { CorrectionForm, OriginalCloseFigures, RECORD_LABELS, ShiftCorrectionsBanner, type RecordType } from '../../../shared/ui/Corrections';
 import { useState, useEffect, useRef } from 'react';
+import { useLatestRequest } from '../../../shared/ui/latestRequest';
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { getShift, closeShift, getStaffDebts, getShiftTankSummary, addShiftCreditReceipt, getCreditAccounts, updateShiftReview, getShiftNeighbors, createOperationKey, correctionApi } from '../services/api';
 import PageHeader from '../components/PageHeader';
@@ -85,9 +86,14 @@ export default function ShiftDetail() {
     } catch { setCreditAccounts([]); }
   }
 
+  // Only the shift on screen now may fill it: going to the next shift twice
+  // never shows the earlier answer under the later shift (shared/ui/latestRequest).
+  const latestShift = useLatestRequest();
   async function loadShift() {
+    const current = latestShift();
     try {
       const res = await getShift(parseInt(id!));
+      if (!current()) return;
       const d = res.data.data;
       setShift(d);
       setCreditReceipts(d.credit_receipts || []);

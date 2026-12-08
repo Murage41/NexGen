@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { onSavingChange } from './requestGuard';
 
 // One small message style for both apps: a short "done" after a save that
 // matters, a warning, or an error. Shown for a few seconds in a corner; the
@@ -89,16 +90,39 @@ export function errorText(error: any, fallback = 'That did not work. Try again.'
   return message || fallback;
 }
 
+// "Saving…" while a save is on its way (shared/ui/requestGuard.ts), shown only
+// when the answer takes longer than a blink, so a slow PC never looks idle.
+function useSavingSign() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = onSavingChange((count) => {
+      if (count > 0 && !timer) timer = setTimeout(() => setShow(true), 300);
+      if (count === 0) {
+        if (timer) clearTimeout(timer);
+        timer = undefined;
+        setShow(false);
+      }
+    });
+    return () => { stop(); if (timer) clearTimeout(timer); };
+  }, []);
+  return show;
+}
+
 export function Notifications({ placement = 'top' }: { placement?: 'top' | 'bottom' }) {
   const [list, setList] = useState<Notice[]>(notices);
+  const saving = useSavingSign();
   useEffect(() => {
     listeners.add(setList);
     return () => { listeners.delete(setList); };
   }, []);
-  if (list.length === 0) return null;
+  if (list.length === 0 && !saving) return null;
   const position = placement === 'top' ? 'top-4 right-4' : 'bottom-20 left-3 right-3';
   return (
     <div className={`fixed ${position} z-[100] flex flex-col gap-2 print:hidden`}>
+      {saving && (
+        <div role="status" className="rounded-lg bg-gray-800 px-4 py-3 text-sm font-medium text-white shadow-lg">Saving…</div>
+      )}
       {list.map((notice) => (
         <div key={notice.id} role={notice.kind === 'error' ? 'alert' : 'status'}
           className={`flex items-start gap-3 rounded-lg px-4 py-3 text-sm font-medium shadow-lg ${

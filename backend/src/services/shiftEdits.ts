@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { hasTable } from '../utils/schemaCache';
 
 // Edit history for open shifts (migration 057). The server writes one row per
 // save that really changed something; the shift's History groups them so a
@@ -43,7 +44,7 @@ export async function recordShiftHistory(
 }
 
 export async function loadShiftHistory(conn: Conn, shiftId: number) {
-  if (!(await conn.schema.hasTable('shift_history'))) return [];
+  if (!(await hasTable(conn, 'shift_history'))) return [];
   const rows = await conn('shift_history as h')
     .leftJoin('employees as e', 'h.employee_id', 'e.id')
     .where('h.shift_id', shiftId)

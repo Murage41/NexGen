@@ -14,6 +14,7 @@ import {
   Droplets, AlertTriangle, Phone, ArrowDownCircle, ArrowUpCircle, Download,
 } from 'lucide-react';
 import { getKenyaDate, getKenyaMonth } from '../utils/timezone';
+import { useLatestRequest } from '../../../../shared/ui/latestRequest';
 
 type Tab = 'daily' | 'monthly' | 'stock' | 'debtors' | 'cashflow';
 const TABS: Tab[] = ['daily', 'monthly', 'stock', 'debtors', 'cashflow'];
@@ -36,6 +37,7 @@ function downloadBlob(response: any, fallbackFilename: string) {
 }
 
 export default function Reports() {
+  const latest = useLatestRequest();
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<Tab>(TABS.includes(searchParams.get('tab') as Tab) ? searchParams.get('tab') as Tab : 'daily');
   const [week, setWeek] = useState<any[]>([]);
@@ -84,17 +86,20 @@ export default function Reports() {
   useEffect(() => { if (activeTab === 'debtors') loadDebtorReport(); }, [activeTab]);
   useEffect(() => { if (activeTab === 'cashflow' && cfFrom && cfTo) loadCashFlow(); }, [activeTab, cfFrom, cfTo]);
 
+  // Each report shows the answer to the latest date or month chosen (shared/ui/latestRequest).
   async function loadDailyReport() {
+    const current = latest();
     setLoading(true);
-    try { const res = await getDailyReport(dailyDate); setDailyData(res.data.data); }
-    catch { setDailyData(null); }
-    finally { setLoading(false); }
+    try { const res = await getDailyReport(dailyDate); if (current()) setDailyData(res.data.data); }
+    catch { if (current()) setDailyData(null); }
+    finally { if (current()) setLoading(false); }
   }
   async function loadMonthlyReport() {
+    const current = latest();
     setLoading(true);
-    try { const res = await getMonthlyReport(monthlyMonth); setMonthlyData(res.data.data); }
-    catch { setMonthlyData(null); }
-    finally { setLoading(false); }
+    try { const res = await getMonthlyReport(monthlyMonth); if (current()) setMonthlyData(res.data.data); }
+    catch { if (current()) setMonthlyData(null); }
+    finally { if (current()) setLoading(false); }
   }
   async function handleExportMonthly() {
     setExportingMonthly(true);
@@ -121,29 +126,33 @@ export default function Reports() {
     }
   }
   async function loadStockReport() {
+    const current = latest();
     setLoading(true);
     try {
       const [res, byShiftRes] = await Promise.all([
         getStockReconciliation(stockDate),
         getStockReconciliationByShift(stockDate),
       ]);
+      if (!current()) return;
       setStockData(res.data.data);
       setStockByShift(byShiftRes.data.data);
     }
-    catch { setStockData(null); setStockByShift(null); }
-    finally { setLoading(false); }
+    catch { if (current()) { setStockData(null); setStockByShift(null); } }
+    finally { if (current()) setLoading(false); }
   }
   async function loadDebtorReport() {
+    const current = latest();
     setLoading(true);
-    try { const res = await getDebtorAging(); setDebtorData(res.data.data); }
-    catch { setDebtorData(null); }
-    finally { setLoading(false); }
+    try { const res = await getDebtorAging(); if (current()) setDebtorData(res.data.data); }
+    catch { if (current()) setDebtorData(null); }
+    finally { if (current()) setLoading(false); }
   }
   async function loadCashFlow() {
+    const current = latest();
     setLoading(true);
-    try { const res = await getCashFlow({ from: cfFrom, to: cfTo }); setCfData(res.data.data); }
-    catch { setCfData(null); }
-    finally { setLoading(false); }
+    try { const res = await getCashFlow({ from: cfFrom, to: cfTo }); if (current()) setCfData(res.data.data); }
+    catch { if (current()) setCfData(null); }
+    finally { if (current()) setLoading(false); }
   }
 
   const kes = (n: number) => `KES ${Number(n || 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

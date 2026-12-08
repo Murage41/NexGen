@@ -26,6 +26,7 @@ import { AddCode } from '../../../../shared/ui/PaymentCode';
 import { FileText, Plus, X, Send, Ban, Trash2, Pencil, Check, DollarSign, Wallet, Users, Droplets, AlertTriangle, Clock, RefreshCw } from 'lucide-react';
 import InvoiceCustomerWorkspace from '../components/InvoiceCustomerWorkspace';
 import { DocumentButton } from '../../../../shared/ui/DocumentButton';
+import { useLatestRequest } from '../../../../shared/ui/latestRequest';
 
 type Account = { id: number; name: string; billing_mode?: string; outstanding_balance?: number };
 type Invoice = {
@@ -147,6 +148,9 @@ export default function CustomerInvoices() {
   const [reasonDate, setReasonDate] = useState(today());
   const [reasonBusy, setReasonBusy] = useState(false);
 
+  const latestInvoices = useLatestRequest();
+  const latestPayments = useLatestRequest();
+
   useEffect(() => {
     loadData();
   }, []);
@@ -178,11 +182,12 @@ export default function CustomerInvoices() {
   }
 
   async function loadPayments() {
+    const current = latestPayments();
     try {
       const params: any = {};
       if (accountFilter) params.account_id = Number(accountFilter);
       const res = await getInvoicePayments(params);
-      setPayments(res.data.data || []);
+      if (current()) setPayments(res.data.data || []);
     } catch (err: any) {
       console.error(err);
     }
@@ -252,12 +257,11 @@ export default function CustomerInvoices() {
   async function loadData() {
     try {
       setLoading(true);
-      const [invRes, acctRes, monitorRes] = await Promise.all([
-        getCustomerInvoices(),
+      // The invoice list follows the filters (loadInvoices), so a late unfiltered list never replaces it.
+      const [acctRes, monitorRes] = await Promise.all([
         getCreditAccounts({ billing_mode: 'invoice' }),
         getInvoiceCustomerMonitor({ recent_limit: 5 }),
       ]);
-      setInvoices(invRes.data.data || []);
       setAccounts(acctRes.data.data || []);
       setMonitor(monitorRes.data.data || null);
     } catch (err: any) {
@@ -268,12 +272,13 @@ export default function CustomerInvoices() {
   }
 
   async function loadInvoices() {
+    const current = latestInvoices();
     try {
       const params: any = {};
       if (statusFilter) params.status = statusFilter;
       if (accountFilter) params.account_id = Number(accountFilter);
       const res = await getCustomerInvoices(params);
-      setInvoices(res.data.data || []);
+      if (current()) setInvoices(res.data.data || []);
     } catch (err: any) {
       console.error(err);
     }

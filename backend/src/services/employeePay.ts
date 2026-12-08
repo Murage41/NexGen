@@ -167,16 +167,21 @@ export async function employeePayStatement(employeeId: number, db: Knex) {
     row.gross = money(row.gross + Number(earning.gross_amount));
     accruedGroups.set(key, row);
   }
+  // Each shift and its wage deduction in one question per few hundred shifts,
+  // not two per shift (a long-serving attendant has hundreds).
+  const shiftIds = [...new Set([...accruedGroups.values()].map((row: any) => Number(row.shift_id)).filter(Boolean))];
+  const shiftsById = new Map<number, any>();
+  const deductionByShift = new Map<number, any>();
+  for (let i = 0; i < shiftIds.length; i += 500) {
+    const ids = shiftIds.slice(i, i + 500);
+    for (const shift of await db('shifts').whereIn('id', ids).select('id', 'direct_wage_cash_amount', 'wage_paid'))
+      shiftsById.set(Number(shift.id), shift);
+    for (const deduction of await db('wage_deductions').whereIn('shift_id', ids).whereNull('deleted_at').orderBy('id'))
+      if (!deductionByShift.has(Number(deduction.shift_id))) deductionByShift.set(Number(deduction.shift_id), deduction);
+  }
   for (const row of accruedGroups.values()) {
-    const shift = row.shift_id
-      ? await db('shifts').where({ id: row.shift_id }).first()
-      : null;
-    const deduction = row.shift_id
-      ? await db('wage_deductions')
-          .where({ shift_id: row.shift_id })
-          .whereNull('deleted_at')
-          .first()
-      : null;
+    const shift = row.shift_id ? shiftsById.get(Number(row.shift_id)) : null;
+    const deduction = row.shift_id ? deductionByShift.get(Number(row.shift_id)) : null;
     row.deductions = money(deduction?.deduction_amount || 0);
     row.paid = money(
       shift?.direct_wage_cash_amount ??
@@ -218,12 +223,13 @@ export async function employeePayStatement(employeeId: number, db: Knex) {
     employee,
     plans,
     runs,
-    accrued,
     paid_history: paidHistory,
     in_payroll_unpaid: money(runs.filter((r) => r.status !== 'void')
       .reduce((sum, r) => sum + r.lines.reduce((v: number, l: any) => v + Number(l.balance_due || 0), 0), 0)),
     paid_this_month: money(paidHistory.filter((p) => p.date.startsWith(month)).reduce((sum, p) => sum + p.amount, 0)),
-    accrued_shift_details: [...accruedGroups.values()],
+    // One line per shift (or pay period): what the screens show. The plan and
+    // its parts are in plans, once, not repeated on every line.
+    accrued_shift_details: [...accruedGroups.values()].map(({ plan: _plan, components: _components, ...row }: any) => row),
     variances: await getVarianceStatement(db, employeeId),
     debt: await employeeDebtHistory(employeeId, db),
   };

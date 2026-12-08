@@ -109,9 +109,18 @@ allocation tables, not only a direct link column (general payments carry no
   Don't assume a router is admin-only: several were open until M6 found them.
   A page served to both roles must not read fields the attendant payload
   leaves out (the phone's home screen would have crashed on them).
-- **Double-submit safety:** money mutations that can be retried (shift close,
-  payments, moves, payroll) go through `services/idempotency.ts`
-  (`runIdempotent`).
+- **Double-submit safety (one mechanism, #31):** every screen POST carries
+  an `Idempotency-Key`, added by `shared/ui/requestGuard.ts` (installed in
+  both apps' `services/api.ts`): an identical write still on its way is
+  joined, not sent again; a retry after a lost answer reuses the key; a new
+  press after an answer gets a new key, so a deliberate second identical
+  entry still saves. On the server `idempotentAdds`
+  (`services/idempotency.ts`, on `/api` after `requireAuth`) stores each
+  keyed POST once per path and replays its answer; same key with other data
+  is 409; a refused save frees the key; a record stuck in progress over
+  5 minutes is reclaimed. Retryable money actions with their own business key
+  (shift close, payments, moves, payroll) also use `runIdempotent`. Don't add
+  per-screen "disable the button" code for this. Suite `test:double-submit`.
 - **Full-total corrections start from the shared current view.** Use saved
   close evidence plus signed correction history, rather than a divergent
   source/cache row. Preview the result from the same current variance reports
@@ -139,6 +148,16 @@ allocation tables, not only a direct link column (general payments carry no
 - **Check a file name is free before creating it** (2026-11-04: a new
   `services/shiftHistory.ts` overwrote the shift list query of that name and
   was restored from git). Edit history lives in `services/shiftEdits.ts`.
+
+- **Slow PCs (#31).** A page that reloads when a month, tank, customer,
+  shift or tab changes uses `useLatestRequest` (`shared/ui/latestRequest.ts`)
+  so a late answer for an earlier choice is dropped; after a save, refresh
+  without blanking the page (show Loading only on the first load or a new
+  choice). Images that load late (the logo) sit in a fixed-size box. Outside
+  migrations, `hasTable` / `hasColumn` go through `utils/schemaCache.ts`.
+  Never one query per row of a list: load the related rows with `whereIn` in
+  chunks of 500 and group them in memory (`readAccountBalances`, the pay
+  statement, the monthly report); `test:light-answers` counts the queries.
 
 - **Messages on screen** (`shared/ui/Notify.tsx`, owner 2026-10-27: "just what
   is needed"). A short green "done" comes from the API layer for writes listed
@@ -310,20 +329,26 @@ pushed commits.
 3. Each block, in this order: `npm run dev:stop` **first**, then
    `git fetch origin` (first block), `git merge --ff-only <commit>`,
    `npm run backup:database -w backend` (always when a migration is included),
-   `npm install` (when dependencies changed), `npm run build:mobile` (the
+   `npm install` (when dependencies changed), `npm run build:backend` (from
+   #31 the station runs the built backend), `npm run build:mobile` (the
    phone app is served from `mobile/dist`), `npm run build:desktop` (from
    #29 the desktop screens are served from `desktop/dist`, with the key from
    `desktop\.env` built in), `npm run station:bg`.
-   Why stop first (the owner caught this, 2026-09-25): the station backend runs
-   `tsx watch`, so a merge while it runs restarts it on the new files, and it
-   migrates the database on start, i.e. **before** the backup step.
+   Why stop first (the owner caught this, 2026-09-25): before #31 the station
+   backend ran `tsx watch`, so a merge while it ran restarted it on the new
+   files, and it migrates the database on start, i.e. **before** the backup
+   step. Keep stopping first: the start-up task or the window's start link
+   can start NexGen at any moment, and it migrates on start.
 4. If a fast-forward fails, stop and review; never force, rebase or reset the
    station.
 5. Record the station's confirmed commit and pending updates in
    `docs/PROJECT-STATUS.md`.
 
-`npm run station:bg` runs backend, desktop and ngrok for normal operation on
-the station. `npm run dev:bg` adds the mobile dev server and also starts ngrok,
+`npm run station:bg` runs NexGen as one program (the built backend, which also
+serves the desktop screens on `localhost:5173`) plus ngrok, for normal
+operation on the station; `npm run station:classic:bg` is the pre-#31 way
+(`tsx watch`, `vite preview`, concurrently), kept as the way back. The
+development PC keeps `npm run dev`. `npm run dev:bg` adds the mobile dev server and also starts ngrok,
 so it is for testing on the station only; on the development PC never start
 ngrok (use `scripts/e2e`).
 

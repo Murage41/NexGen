@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   getTanks, createTank, updateTank, deleteTank,
@@ -12,6 +12,7 @@ import { Plus, X, Truck, Droplets, Pencil, Trash2, AlertTriangle, SlidersHorizon
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { getKenyaDate } from '../utils/timezone';
 import { OrderLevelField, isLowStock } from '../../../../shared/ui/TankLowStock';
+import { useLatestRequest } from '../../../../shared/ui/latestRequest';
 
 const today = () => getKenyaDate();
 
@@ -114,7 +115,7 @@ export default function TankStock() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    loadData();
+    loadData(false); // the tank effect below loads the open tank
     getTankDipTrends(6).then(res => setTrendsData(res.data.data || [])).catch(() => setTrendsData([]));
   }, []);
 
@@ -123,18 +124,25 @@ export default function TankStock() {
     if (tankParam) loadTank(tankParam);
   }, [tankParam]);
 
-  // The open tank's ledger and adjustments (per tank on the server).
+  // The open tank's ledger and adjustments (per tank on the server). Only the
+  // latest tank opened may fill them (shared/ui/latestRequest).
+  const latestTank = useLatestRequest();
+  const shownTank = useRef<string | null>(null);
   async function loadTank(tankId: string) {
+    const current = latestTank();
+    if (shownTank.current !== tankId) { setLedgerData([]); setAdjustments([]); }
     const [ledgerRes, adjustmentsRes] = await Promise.all([
       getTankLedger(parseInt(tankId)).catch(() => null),
       getTankAdjustments(parseInt(tankId)).catch(() => null),
     ]);
+    if (!current()) return;
+    shownTank.current = tankId;
     setLedgerData(ledgerRes?.data.data || []);
     setAdjustments(adjustmentsRes?.data.data || []);
   }
 
-  async function loadData() {
-    if (tankParam) loadTank(tankParam);
+  async function loadData(withTank = true) {
+    if (tankParam && withTank) loadTank(tankParam);
     try {
       const [tanksRes, deliveriesRes, dipsRes, shiftRes, suppliersRes] = await Promise.all([
         getTanks(),

@@ -7,6 +7,7 @@ import {
 import { AddCode } from '../../../../shared/ui/PaymentCode';
 import { Truck, Plus, Pencil, Trash2, X, CreditCard, ChevronRight } from 'lucide-react';
 import { getKenyaDate } from '../utils/timezone';
+import { useLatestRequest } from '../../../../shared/ui/latestRequest';
 
 const emptyForm = {
   name: '', phone: '', email: '', address: '',
@@ -58,8 +59,9 @@ export default function Suppliers() {
   useEffect(() => {
     setSupplierTab('bills');
     setBillFilter('unpaid');
+    // Another supplier: never show the last one's page while this one loads.
+    setDetail((shown: any) => (shown && String(shown.id) === supplierParam ? shown : null));
     if (supplierParam) loadDetail(Number(supplierParam));
-    else setDetail(null);
   }, [supplierParam]);
 
   async function loadList() {
@@ -70,10 +72,12 @@ export default function Suppliers() {
     finally { setLoading(false); }
   }
 
+  const latestDetail = useLatestRequest();
   async function loadDetail(id: number) {
+    const current = latestDetail();
     try {
       const res = await getSupplier(id);
-      setDetail(res.data.data);
+      if (current()) setDetail(res.data.data);
     } catch (err) { console.error(err); }
   }
 

@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import db from '../database';
-import { readAccountBalance } from './accountBalance';
+import { readAccountBalances } from './accountBalance';
 import { findStoredBalanceDrift, type StoredBalanceDrift } from './cacheRecounts';
 import { computeBookStockAtTimes } from './stockCalculator';
 
@@ -90,9 +90,10 @@ export async function detectDrift(conn: Knex = db): Promise<DriftReport> {
   dipDrift.sort((a, b) => a.dip_id - b.dip_id);
 
   const accountDrift: AccountDrift[] = [];
-  const accounts = await conn('credit_accounts').whereNull('deleted_at').select('id', 'name', 'balance');
+  const accounts = await conn('credit_accounts').whereNull('deleted_at').select('id', 'name', 'balance', 'type', 'billing_mode', 'employee_id');
+  const truths = await readAccountBalances(accounts, conn);
   for (const a of accounts) {
-    const truth = await readAccountBalance(a.id, conn);
+    const truth = truths.get(Number(a.id)) ?? 0;
     const cached = parseFloat(a.balance) || 0;
     if (Math.abs(cached - truth) > 0.01) {
       accountDrift.push({

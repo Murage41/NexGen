@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import { useLatestRequest } from './latestRequest';
 import { PayrollStatement, kes } from './PayrollStatement';
 import type { ApprovalApi } from './ApproverConfirm';
 import { VarianceStatementView, type VarianceActions } from './EmployeeVariances';
@@ -59,13 +60,17 @@ export function EmployeePayView({ load, admin = false, actions, approval, embedd
   const [allShifts, setAllShifts] = useState(false);
   const [allPaid, setAllPaid] = useState(false);
   const [section, setSection] = useState<'pay' | 'shortages'>('pay');
+  // Only the employee opened last may fill the page (./latestRequest).
+  const latest = useLatestRequest();
   async function refresh() {
+    const current = latest();
     try {
       const r = await load();
+      if (!current()) return;
       setData(r.data.data);
       setError('');
     } catch (e: any) {
-      setError(e.response?.data?.error || 'Unable to load pay statement.');
+      if (current()) setError(e.response?.data?.error || 'Unable to load pay statement.');
     }
   }
   useEffect(() => {

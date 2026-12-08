@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { getExpenseSummary, getExpenseCategories, createExpense, updateExpense, deleteExpense } from '../services/api';
 import { Plus, Pencil, Trash2, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getKenyaDate, getKenyaMonth } from '../utils/timezone';
+import { useLatestRequest } from '../../../../shared/ui/latestRequest';
 
 const PREDEFINED_CATEGORIES = [
   'Rent', 'Utilities', 'Maintenance', 'Transport', 'Licenses',
@@ -24,6 +25,8 @@ export default function Expenses() {
   const [categories, setCategories] = useState<string[]>(PREDEFINED_CATEGORIES);
   const [formError, setFormError] = useState('');
   const [listError, setListError] = useState('');
+  const latest = useLatestRequest();
+  const shownMonth = useRef<string | null>(null);
 
   useEffect(() => { loadCategories(); }, []);
   useEffect(() => { loadData(); }, [month]);
@@ -41,20 +44,24 @@ export default function Expenses() {
   }
 
   async function loadData() {
-    setLoading(true);
+    const current = latest();
+    // Another month: clear the old figures. Same month after a save: keep them while they refresh.
+    if (shownMonth.current !== month) setLoading(true);
     try {
       const [res, prev] = await Promise.all([
         getExpenseSummary(monthRange(month)),
         getExpenseSummary(monthRange(shiftMonth(month, -1))),
       ]);
+      if (!current()) return;
       const data = res.data.data;
       setSummary(data);
       setLastMonth(prev.data.data);
       setExpenses(data.expenses || []);
+      shownMonth.current = month;
     } catch (err) {
       console.error('Failed to load expenses:', err);
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
   }
 
